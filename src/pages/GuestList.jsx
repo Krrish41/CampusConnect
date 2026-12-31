@@ -1,9 +1,22 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { checkIn, dateOf, findEvent, formatDay, setPresent, ticketsOf } from '../rules.js';
 import { change, useStore } from '../store.js';
+import { Ticket } from '../Ticket.jsx';
+import { useShine } from '../useShine.js';
 import { useTitle } from '../useTitle.js';
 import NotFound from './NotFound.jsx';
+
+// The ticket of the guest at the door, whose stub has just been torn off.
+function TornTicket({ event, taken, name }) {
+  const scope = useRef(null);
+  useShine(scope);
+  return (
+    <div className="ticket-stage just-torn" ref={scope} aria-hidden="true">
+      <Ticket event={event} taken={taken} name={name} isTorn />
+    </div>
+  );
+}
 
 export default function GuestList() {
   const { data } = useStore();
@@ -22,7 +35,7 @@ export default function GuestList() {
     try {
       change((old, at) => checkIn(old, event.id, code, at));
       const guest = guests.find((g) => g.code === code.trim().toUpperCase());
-      setMessage({ text: `${guest.name} is checked in.` });
+      setMessage({ text: `${guest.name} is checked in.`, guest });
       return true;
     } catch (e) {
       setMessage({ text: e.message, failed: true });
@@ -39,7 +52,7 @@ export default function GuestList() {
   return (
     <div className="page">
       <Link to="/manage">All events</Link>
-      <h1>{event.title}</h1>
+      <h1 className="title">{event.title}</h1>
       <p>
         {formatDay(event.date)}, {event.time}, <span className="place">{event.venue}</span>
       </p>
@@ -63,6 +76,7 @@ export default function GuestList() {
       <p role="status" className={message.failed ? 'error' : 'done'}>
         {message.text}
       </p>
+      {message.guest && <TornTicket key={message.guest.code} event={event} taken={guests.length} name={message.guest.name} />}
 
       {guests.length === 0 && <p>Nobody has registered yet.</p>}
       <ul className="rows">

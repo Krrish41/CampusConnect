@@ -96,6 +96,57 @@ test('a ticket can be cancelled, and the sample data can be put back', async ({ 
   await expect(cancel).toBeVisible();
 });
 
+test('a booking prints the ticket, and the page behind it stays usable', async ({ page }) => {
+  await logIn(page, 'student');
+  await page.getByRole('button', { name: 'Register for Spring Hackathon' }).click();
+  const printed = page.getByRole('complementary', { name: 'Your new ticket' });
+  await expect(printed).toContainText('Spring Hackathon');
+  await expect(printed).toContainText('Alex Student');
+  await printed.getByRole('button', { name: 'Close' }).click();
+  await expect(printed).toHaveCount(0);
+  await expect(eventRow(page, 'Spring Hackathon').getByRole('link', { name: 'Open my ticket' })).toBeVisible();
+});
+
+test('pulling the stub off checks the ticket in, a short pull does not', async ({ page }) => {
+  await logIn(page, 'student');
+  await page.goto('#/tickets');
+  const ticket = eventRow(page, 'Open Source Sprint');
+  const stub = ticket.locator('.ticket-stub');
+  await stub.scrollIntoViewIfNeeded();
+  const pull = async (far) => {
+    const box = await stub.boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + far, y + 10, { steps: 6 });
+    await page.mouse.up();
+  };
+  await pull(30);
+  await expect(ticket).toContainText('At the door, pull the stub off');
+  await pull(130);
+  await expect(ticket).toContainText('You are checked in.');
+  // The ticket for next week has no stub to pull yet.
+  await expect(eventRow(page, 'AI and Ethics Symposium').getByRole('button', { name: /Tear off/ })).toHaveCount(0);
+});
+
+test('with reduced motion nothing moves, and the stub comes off with the keyboard', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('');
+  await expect(page.locator('.wall-plane.ready')).toBeVisible();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await logIn(page, 'student');
+  await page.goto('#/tickets');
+  await page.getByRole('button', { name: 'Tear off the stub for Open Source Sprint' }).press('Enter');
+  await expect(eventRow(page, 'Open Source Sprint')).toContainText('You are checked in.');
+});
+
+test('a click on a ticket in the wall leads to its event', async ({ page }) => {
+  await page.goto('');
+  await expect(eventRow(page, 'E-Sports Tournament')).not.toBeInViewport();
+  await page.locator('.wall-ticket', { hasText: 'E-Sports' }).first().dispatchEvent('click');
+  await expect(eventRow(page, 'E-Sports Tournament')).toBeInViewport();
+});
+
 test('admins edit, close and delete an event', async ({ page }) => {
   await logIn(page, 'admin');
   await page.getByRole('button', { name: 'Edit Spring Hackathon' }).click();

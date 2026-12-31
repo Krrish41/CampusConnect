@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import { formatDay } from './rules.js';
 import { DEMO_LOGINS } from './sample-data.js';
 import { logOut, resetData, useStore } from './store.js';
+import { SeatPlan } from './Ticket.jsx';
+import { stockOf } from './ticket-art.js';
 
 export function Dialog({ title, onClose, children }) {
   const ref = useRef(null);
@@ -112,13 +115,28 @@ export function Footer() {
   );
 }
 
-export function Seats({ taken, capacity }) {
+const month = new Intl.DateTimeFormat('en-IN', { month: 'short' });
+
+// One line of the programme: day, title and place, seating plan, and what one can do.
+export function EventRow({ event, taken, children, notes }) {
+  const day = new Date(`${event.date}T00:00`);
   return (
-    <div className="seats">
-      <span className="seat-bar" aria-hidden="true">
-        <span style={{ width: `${Math.min(100, (taken / capacity) * 100)}%` }} />
-      </span>
-      {taken} of {capacity} seats taken
-    </div>
+    <li id={`event-${event.id}`} className={`stock-${stockOf(event)}`}>
+      <p className="row-day" aria-hidden="true">
+        <span>{day.getDate()}</span> {month.format(day)}
+      </p>
+      <div className="row-text">
+        <h2>{event.title}</h2>
+        <p>
+          {formatDay(event.date)}, {event.time}, <span className="place">{event.venue}</span>
+        </p>
+        <p>
+          {taken} of {event.capacity} seats taken
+        </p>
+        {notes}
+      </div>
+      <SeatPlan event={event} taken={taken} />
+      <div className="row-actions">{children}</div>
+    </li>
   );
 }

@@ -11,7 +11,9 @@ Click **Log in**, choose **Fill in student** or **Fill in admin**, and press **L
 | Student | `student@example.com` | `student-demo` | Events, My tickets |
 | Admin | `admin@example.com` | `admin-demo` | Events, Manage events |
 
-![Manage events page with seven coming events, their seats and the actions for each](docs/manage-events.png)
+![First page: the words Take a ticket beside a wall of coloured event tickets](docs/ticket-wall.jpg)
+
+The picture on each ticket is the seating plan of that event. Every dot is one seat, and the shiny ones are taken. The foil follows the pointer, on a phone the tilt.
 
 ## What it does
 
@@ -19,7 +21,8 @@ For students:
 
 - Search the coming events by title or place and see how many seats are taken
 - Register, unless the event is full, closed or has started
-- Tickets with a QR code and a six-character code to copy. They can be cancelled until the event starts
+- Booking prints the ticket. It has a QR code and a six-character code to copy, and can be cancelled until the event starts
+- On the day of the event the stub comes off, by pulling it or with a button, and that checks the student in
 - A certificate for past events, to print or save as PDF, if the student was checked in
 
 For admins:
@@ -28,9 +31,9 @@ For admins:
 - A guest list for each event, with check-in by ticket code or by name from the day of the event
 - For past events, how many of the registered students came
 
-It works with the keyboard and on a phone 360 pixels wide.
+It works with the keyboard and on a phone 360 pixels wide. If the system asks for reduced motion, nothing moves.
 
-![My tickets page with three QR codes and the certificates of past events](docs/my-tickets.png)
+![My tickets page with two large tickets, their stubs and QR codes](docs/my-tickets.jpg)
 
 The sample events lie around today's date and move along with the calendar until you change something. **Reset sample data** at the top puts them back.
 
@@ -49,7 +52,7 @@ Open http://localhost:5173/CampusConnect/.
 
 ## How it works
 
-[rules.js](src/rules.js) holds what students and admins may do, as plain functions that take the data and return new data or refuse with a message. It knows nothing about React or the browser, so the tests call it directly. [store.js](src/store.js) keeps the result in `localStorage`, and [sample-data.js](src/sample-data.js) makes the students, events and tickets.
+[rules.js](src/rules.js) holds what students and admins may do, as plain functions that take the data and return new data or refuse with a message. It knows nothing about React or the browser, so the tests call it directly. [store.js](src/store.js) keeps the result in `localStorage`, and [sample-data.js](src/sample-data.js) makes the students, events and tickets. [ticket-art.js](src/ticket-art.js) calculates the seating plans, and [fit-title.js](src/fit-title.js) picks the size and width of the letters that make a title fill its ticket. Events with more than 400 seats get 400 dots with the same share of taken ones.
 
 ## Tests
 
@@ -70,4 +73,4 @@ GitHub Actions runs both on every push to `main` and publishes the site if they 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The fonts [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) are under the SIL Open Font License 1.1.

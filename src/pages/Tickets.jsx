@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components.jsx';
 import CopyButton from '../CopyButton.jsx';
 import { qrPath } from '../qr.js';
-import { byStart, cancelTicket, findEvent, formatDay, hasCertificate, hasStarted } from '../rules.js';
+import { byStart, cancelTicket, checkIn, dateOf, findEvent, formatDay, hasCertificate, hasStarted, ticketsOf } from '../rules.js';
 import { DEMO_LOGINS } from '../sample-data.js';
 import { change, useStore } from '../store.js';
+import { TearTicket } from '../Ticket.jsx';
 import { useTitle } from '../useTitle.js';
 
 function QrCode({ code }) {
@@ -18,28 +19,38 @@ function QrCode({ code }) {
   );
 }
 
-function Ticket({ ticket, event, onCancel }) {
+function MyTicket({ ticket, event, taken, name, now, onCancel, onTear }) {
+  const isToday = event.date === dateOf(now);
   return (
-    <li className="card ticket">
-      <QrCode code={ticket.code} />
-      <div>
-        <h3>{event.title}</h3>
-        <p>
-          {formatDay(event.date)}, {event.time}
-          <br />
-          {event.venue}
-        </p>
-        <p className="code-row">
-          <span className="ticket-code">{ticket.code}</span>
-          <CopyButton text={ticket.code} name="ticket code" />
-        </p>
-        {ticket.present ? (
-          <p className="done">You are checked in.</p>
-        ) : (
-          <button type="button" className="link" onClick={onCancel} aria-label={`Cancel ticket for ${event.title}`}>
-            Cancel ticket
-          </button>
-        )}
+    <li className="my-ticket">
+      <div className="ticket-stage">
+        <TearTicket
+          event={event}
+          taken={taken}
+          titleAs="h3"
+          name={name}
+          isTorn={ticket.present}
+          onTear={isToday && !ticket.present ? onTear : undefined}
+        />
+      </div>
+      <div className="at-the-door">
+        <QrCode code={ticket.code} />
+        <div>
+          <p className="code-row">
+            <span className="ticket-code">{ticket.code}</span>
+            <CopyButton text={ticket.code} name="ticket code" />
+          </p>
+          <p>
+            {ticket.present && <span className="done">You are checked in.</span>}
+            {!ticket.present && isToday && 'At the door, pull the stub off or show the code.'}
+            {!ticket.present && !isToday && `The stub comes off on ${formatDay(event.date)}.`}
+          </p>
+          {!ticket.present && !hasStarted(event, now) && (
+            <button type="button" className="link" onClick={onCancel} aria-label={`Cancel ticket for ${event.title}`}>
+              Cancel ticket
+            </button>
+          )}
+        </div>
       </div>
     </li>
   );
@@ -56,12 +67,14 @@ export default function Tickets() {
     .filter((t) => t.studentId === DEMO_LOGINS.student.studentId)
     .map((ticket) => ({ ticket, event: findEvent(data, ticket.eventId) }))
     .sort((a, b) => byStart(a.event, b.event));
-  const upcoming = mine.filter(({ event }) => !hasStarted(event, now));
-  const past = mine.filter(({ event }) => hasStarted(event, now)).reverse();
+  // Latecomers can still be checked in until the day is over.
+  const isUsable = ({ ticket, event }) => !hasStarted(event, now) || (event.date === dateOf(now) && !ticket.present);
+  const upcoming = mine.filter(isUsable);
+  const past = mine.filter((entry) => !isUsable(entry)).reverse();
 
-  const cancel = ({ code }) => {
+  const attempt = (rule, ...args) => {
     try {
-      change((old, at) => cancelTicket(old, code, at));
+      change(rule, ...args);
       setError('');
     } catch (e) {
       setError(e.message);
@@ -70,7 +83,7 @@ export default function Tickets() {
 
   return (
     <div className="page">
-      <h1>My tickets</h1>
+      <h1 className="title">My tickets</h1>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -82,10 +95,18 @@ export default function Tickets() {
         </p>
       ) : (
         <>
-          <p>Show the code at the door. The admin types it in to check you in.</p>
           <ul className="tickets">
             {upcoming.map(({ ticket, event }) => (
-              <Ticket key={ticket.code} ticket={ticket} event={event} onCancel={() => setAsking({ ticket, event })} />
+              <MyTicket
+                key={ticket.code}
+                ticket={ticket}
+                event={event}
+                taken={ticketsOf(data, event.id).length}
+                name={data.students[ticket.studentId]}
+                now={now}
+                onCancel={() => setAsking({ ticket, event })}
+                onTear={() => attempt(checkIn, event.id, ticket.code)}
+              />
             ))}
           </ul>
         </>
@@ -118,7 +139,7 @@ export default function Tickets() {
           text={`Your seat at ${asking.event.title} becomes free for someone else.`}
           action="Cancel ticket"
           keep="Keep ticket"
-          onConfirm={() => cancel(asking.ticket)}
+          onConfirm={() => attempt(cancelTicket, asking.ticket.code)}
           onClose={() => setAsking(null)}
         />
       )}

@@ -7,6 +7,7 @@ import {
   ticketFor, ticketsOf,
 } from '../src/rules.js';
 import { createSampleData } from '../src/sample-data.js';
+import { seatPlan } from '../src/ticket-art.js';
 
 const NOW = new Date(2027, 2, 10, 12, 0);
 const byTitle = (data, title) => data.events.find((e) => e.title === title);
@@ -112,4 +113,16 @@ test('a QR reader gets the ticket code back', () => {
     }
   }
   assert.equal(jsQR(pixels, width * scale, width * scale)?.data, 'K7MP3X');
+});
+
+test('the picture on a ticket has one dot per seat, and one shiny dot per ticket', () => {
+  const dots = (path) => path.match(/M/g)?.length ?? 0;
+  for (const [id, capacity, taken] of [['1', 1, 0], ['2', 12, 12], ['3', 120, 38], ['4', 250, 39], ['5', 400, 1]]) {
+    const { free, mask } = seatPlan({ id, capacity }, taken);
+    assert.equal(dots(decodeURIComponent(mask)), taken);
+    assert.equal(dots(free), capacity - taken);
+  }
+  // Large halls: 400 dots with the same share of taken ones.
+  const { free, mask } = seatPlan({ id: '6', capacity: 5000 }, 2500);
+  assert.deepEqual([dots(free), dots(decodeURIComponent(mask))], [200, 200]);
 });

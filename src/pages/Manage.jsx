@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ConfirmDialog, Dialog, Seats } from '../components.jsx';
-import { byStart, dateOf, deleteEvent, formatDay, hasStarted, saveEvent, setOpen, ticketsOf } from '../rules.js';
+import { ConfirmDialog, Dialog, EventRow } from '../components.jsx';
+import { byStart, dateOf, deleteEvent, hasStarted, saveEvent, setOpen, ticketsOf } from '../rules.js';
 import { change, useStore } from '../store.js';
+import { useShine } from '../useShine.js';
 import { useTitle } from '../useTitle.js';
 
 function EventDialog({ event, onClose }) {
@@ -59,47 +60,39 @@ function EventDialog({ event, onClose }) {
   );
 }
 
-function EventRow({ event, tickets, isPast, onEdit, onDelete }) {
+function ManagedEvent({ event, tickets, isPast, onEdit, onDelete }) {
   const present = tickets.filter((t) => t.present).length;
+  const notes = isPast ? (
+    <p>
+      {present} of {tickets.length} registered students came
+    </p>
+  ) : (
+    !event.open && <p className="muted">Registration is closed</p>
+  );
   return (
-    <li>
-      <div>
-        <h2>{event.title}</h2>
-        <p>
-          {formatDay(event.date)}, {event.time}, <span className="place">{event.venue}</span>
-        </p>
-        <Seats taken={tickets.length} capacity={event.capacity} />
-        {isPast && (
-          <p>
-            {present} of {tickets.length} registered students came
-          </p>
-        )}
-        {!isPast && !event.open && <p className="muted">Registration is closed</p>}
-      </div>
-      <div className="row-actions">
-        <Link to={`/manage/${event.id}`} aria-label={`Guest list of ${event.title}`}>
-          Guest list
-        </Link>
-        {!isPast && (
-          <>
-            <button type="button" className="link" onClick={onEdit} aria-label={`Edit ${event.title}`}>
-              Edit
-            </button>
-            <button
-              type="button"
-              className="link"
-              onClick={() => change((old, at) => setOpen(old, event.id, !event.open, at))}
-              aria-label={`${event.open ? 'Close' : 'Open'} registration for ${event.title}`}
-            >
-              {event.open ? 'Close registration' : 'Open registration'}
-            </button>
-            <button type="button" className="link" onClick={onDelete} aria-label={`Delete ${event.title}`}>
-              Delete
-            </button>
-          </>
-        )}
-      </div>
-    </li>
+    <EventRow event={event} taken={tickets.length} notes={notes}>
+      <Link to={`/manage/${event.id}`} aria-label={`Guest list of ${event.title}`}>
+        Guest list
+      </Link>
+      {!isPast && (
+        <>
+          <button type="button" className="link" onClick={onEdit} aria-label={`Edit ${event.title}`}>
+            Edit
+          </button>
+          <button
+            type="button"
+            className="link"
+            onClick={() => change((old, at) => setOpen(old, event.id, !event.open, at))}
+            aria-label={`${event.open ? 'Close' : 'Open'} registration for ${event.title}`}
+          >
+            {event.open ? 'Close registration' : 'Open registration'}
+          </button>
+          <button type="button" className="link" onClick={onDelete} aria-label={`Delete ${event.title}`}>
+            Delete
+          </button>
+        </>
+      )}
+    </EventRow>
   );
 }
 
@@ -107,6 +100,8 @@ export default function Manage() {
   const { data } = useStore();
   const [searchParams] = useSearchParams();
   const [open, setOpenDialog] = useState(null);
+  const list = useRef(null);
+  useShine(list);
   const now = new Date();
   const showPast = searchParams.get('show') === 'past';
   useTitle('Manage events');
@@ -118,7 +113,7 @@ export default function Manage() {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>Manage events</h1>
+        <h1 className="title">Manage events</h1>
         <button type="button" className="button" onClick={() => setOpenDialog({ kind: 'edit' })}>
           Add event
         </button>
@@ -132,9 +127,9 @@ export default function Manage() {
         </Link>
       </nav>
       {events.length === 0 && <p>{showPast ? 'No event has taken place yet.' : 'No event is planned. Add the first one.'}</p>}
-      <ul className="event-list">
+      <ul className="event-list" ref={list}>
         {events.map((event) => (
-          <EventRow
+          <ManagedEvent
             key={event.id}
             event={event}
             tickets={ticketsOf(data, event.id)}

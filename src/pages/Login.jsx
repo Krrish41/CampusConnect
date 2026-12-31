@@ -5,7 +5,7 @@ import { logIn, useStore } from '../store.js';
 import { useTitle } from '../useTitle.js';
 
 const START = { student: '/', admin: '/manage' };
-const ROLES = [['student', 'Student'], ['admin', 'Admin']];
+const ROLES = [['student', 'Student', 'butter'], ['admin', 'Admin', 'sky']];
 
 export default function Login() {
   const { role } = useStore();
@@ -29,7 +29,7 @@ export default function Login() {
 
   return (
     <div className="page">
-      <h1>Log in</h1>
+      <h1 className="title">Log in</h1>
       {state?.needs && <p>This page is for {state.needs === 'admin' ? 'admins' : 'students'}. Log in with that account.</p>}
       <div className="login">
         <form className="card" onSubmit={submit}>
@@ -56,8 +56,8 @@ export default function Login() {
         </form>
         <section>
           <h2>Demo accounts</h2>
-          {ROLES.map(([key, label]) => (
-            <div key={key} className="demo-account">
+          {ROLES.map(([key, label, stock]) => (
+            <div key={key} className={`demo-account stock-${stock}`}>
               <p>
                 <strong>{label}</strong>
                 <br />
