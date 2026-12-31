@@ -1,68 +1,73 @@
 # CampusConnect
 
-A modern campus connectivity web application built with React, Vite, Tailwind CSS, and Framer Motion. CampusConnect provides a sleek, responsive interface for connecting students and faculty within a campus ecosystem.
+A front-end prototype for campus events. Students register and get a ticket with a QR code, admins manage the events and check the tickets at the door. It is built with React and has no server: the students and events are made up, and everything you change stays in your browser.
 
-**Live Demo:** [https://krrish41.github.io/CampusConnect/](https://krrish41.github.io/CampusConnect/)
+**Try it:** https://krrish41.github.io/CampusConnect/
 
-## Features
+Click **Log in**, choose **Fill in student** or **Fill in admin**, and press **Log in**.
 
-- **Modern UI**: Built with React and Tailwind CSS for a clean, responsive design
-- **Smooth Animations**: Powered by Framer Motion for polished interactions
-- **Fast Development**: Vite for instant hot module replacement and fast builds
-- **Responsive Design**: Works seamlessly across desktop, tablet, and mobile devices
+| Role | Email | Password | What you see |
+| --- | --- | --- | --- |
+| Student | `student@example.com` | `student-demo` | Events, My tickets |
+| Admin | `admin@example.com` | `admin-demo` | Events, Manage events |
 
-## Tech Stack
+![Manage events page with seven coming events, their seats and the actions for each](docs/manage-events.png)
 
-- **React** — UI library
-- **Vite** — Build tool and dev server
-- **Tailwind CSS** — Utility-first CSS framework
-- **Framer Motion** — Animation library
-- **PostCSS** — CSS processing
+## What it does
 
-## Getting Started
+For students:
 
-### Prerequisites
+- Search the coming events by title or place and see how many seats are taken
+- Register, unless the event is full, closed or has started
+- Tickets with a QR code and a six-character code, which can be cancelled until the event starts
+- A certificate for past events, to print or save as PDF, if the student was checked in
 
-- Node.js (v18 or later)
-- npm or yarn
+For admins:
 
-### Installation
+- Add, edit and delete coming events, and close or open the registration
+- A guest list for each event, with check-in by ticket code or by name from the day of the event
+- For past events, how many of the registered students came
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Krrish41/CampusConnect.git
-   cd CampusConnect
-   ```
+It works with the keyboard and on a phone 360 pixels wide.
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+![My tickets page with three QR codes and the certificates of past events](docs/my-tickets.png)
 
-3. Start the development server:
-   ```bash
-   npm run dev
-   ```
+The sample events lie around today's date and move along with the calendar until you change something. **Reset sample data** at the top puts them back.
 
-4. Build for production:
-   ```bash
-   npm run build
-   ```
+## Run it
 
-## Project Structure
+You need Node.js 22 or newer.
 
+```bash
+git clone https://github.com/Krrish41/CampusConnect.git
+cd CampusConnect
+npm ci
+npm run dev
 ```
-CampusConnect/
-├── src/
-│   ├── App.jsx      # Main application component
-│   ├── index.css    # Global styles
-│   └── main.jsx     # Entry point
-├── index.html       # HTML template
-├── tailwind.config.js
-├── vite.config.js
-└── package.json
+
+Open http://localhost:5173/CampusConnect/.
+
+## How it works
+
+[rules.js](src/rules.js) holds what students and admins may do, as plain functions that take the data and return new data or refuse with a message. It knows nothing about React or the browser, so the tests call it directly. [store.js](src/store.js) keeps the result in `localStorage`, and [sample-data.js](src/sample-data.js) makes the students, events and tickets.
+
+## Tests
+
+```bash
+npm test                          # rules, sample data and QR codes
+npx playwright install chromium
+npm run test:e2e                  # the site in a browser, computer and phone size
 ```
+
+GitHub Actions runs both on every push to `main` and publishes the site if they pass.
+
+## Limits
+
+- No server. Two people on two computers don't see each other's changes.
+- The login shows the two roles and protects nothing. Both passwords are public.
+- The page doesn't scan QR codes. The admin types in the ticket code or picks the name.
+- It sends no emails, and the certificates are samples.
 
 ## License
 
-This project is open source and available under the MIT License.
+[MIT](LICENSE)
