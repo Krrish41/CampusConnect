@@ -26,7 +26,7 @@ async function logIn(page, role) {
 const logOut = (page) => page.getByRole('button', { name: 'Log out' }).click();
 const eventRow = (page, title) => page.getByRole('listitem').filter({ hasText: title });
 
-test('a student registers, the admin checks the ticket in, and the certificate follows the event', async ({ page }) => {
+test('a student registers, the admin checks the ticket in, and the certificate follows the event', async ({ page, context }) => {
   await logIn(page, 'admin');
   await page.getByRole('button', { name: 'Add event' }).click();
   await page.getByLabel('Title').fill('Chess Night');
@@ -45,6 +45,10 @@ test('a student registers, the admin checks the ticket in, and the certificate f
   await expect(eventRow(page, 'Chess Night')).toContainText('1 of 1 seats taken');
   await page.getByRole('link', { name: 'My tickets' }).click();
   const code = await eventRow(page, 'Chess Night').locator('.ticket-code').innerText();
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: `Copy: ticket code ${code}` }).click();
+  await expect(page.getByRole('button', { name: `Copied: ticket code ${code}` })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
   await logOut(page);
 
   await logIn(page, 'admin');
@@ -127,7 +131,7 @@ test('sample data that nobody changed moves along with the calendar', async ({ p
   await expect(page.getByRole('heading', { name: 'Open Source Sprint' })).toBeVisible();
 });
 
-test('every page fits the screen and says that it is a prototype', async ({ page }) => {
+test('every page fits the screen, says that it is a prototype and has targets large enough to tap', async ({ page }) => {
   const visit = async (paths) => {
     for (const path of paths) {
       await page.goto(`#/${path}`);
@@ -135,6 +139,14 @@ test('every page fits the screen and says that it is a prototype', async ({ page
       await expect(page.getByText('Prototype with made-up students and events.')).toBeVisible();
       const tooWide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(tooWide, `#/${path} is ${tooWide} px too wide`).toBeLessThanOrEqual(0);
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll('a, button, input, select, textarea')]
+          .filter((el) => el.tagName !== 'A' || ![...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()))
+          .map((el) => (['checkbox', 'radio'].includes(el.type) ? el.closest('label') : el))
+          .filter((el) => el.getClientRects().length && (el.offsetWidth < 44 || el.offsetHeight < 44))
+          .map((el) => `${el.innerText || el.name} ${el.offsetWidth}x${el.offsetHeight}`)
+      );
+      expect(small, `#/${path} has targets under 44 px`).toEqual([]);
     }
   };
   await visit(['', '?search=zzz', 'login', 'nothing']);

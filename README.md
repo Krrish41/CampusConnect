@@ -19,7 +19,7 @@ For students:
 
 - Search the coming events by title or place and see how many seats are taken
 - Register, unless the event is full, closed or has started
-- Tickets with a QR code and a six-character code, which can be cancelled until the event starts
+- Tickets with a QR code and a six-character code to copy. They can be cancelled until the event starts
 - A certificate for past events, to print or save as PDF, if the student was checked in
 
 For admins:

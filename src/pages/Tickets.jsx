@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components.jsx';
+import CopyButton from '../CopyButton.jsx';
 import { qrPath } from '../qr.js';
 import { byStart, cancelTicket, findEvent, formatDay, hasCertificate, hasStarted } from '../rules.js';
 import { DEMO_LOGINS } from '../sample-data.js';
@@ -28,7 +29,10 @@ function Ticket({ ticket, event, onCancel }) {
           <br />
           {event.venue}
         </p>
-        <p className="ticket-code">{ticket.code}</p>
+        <p className="code-row">
+          <span className="ticket-code">{ticket.code}</span>
+          <CopyButton text={ticket.code} name="ticket code" />
+        </p>
         {ticket.present ? (
           <p className="done">You are checked in.</p>
         ) : (
