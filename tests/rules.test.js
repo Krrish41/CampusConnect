@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import jsQR from 'jsqr';
+import { qrPath } from '../src/qr.js';
+import {
+  cancelTicket, checkIn, dateOf, deleteEvent, findEvent, hasCertificate, register, saveEvent, setOpen, setPresent,
+  ticketFor, ticketsOf,
+} from '../src/rules.js';
+import { createSampleData } from '../src/sample-data.js';
+
+const NOW = new Date(2027, 2, 10, 12, 0);
+const byTitle = (data, title) => data.events.find((e) => e.title === title);
+const sample = () => createSampleData(NOW);
+const FORM = { title: 'Chess Night', venue: 'Library', date: '2027-03-12', time: '18:00', capacity: '2' };
+const withEvent = (form = {}) => {
+  const data = saveEvent(sample(), undefined, { ...FORM, ...form }, NOW);
+  return { data, id: data.events.at(-1).id };
+};
+
+test('a student gets one seat, and none once the event is full', () => {
+  const { data, id } = withEvent();
+  const one = register(data, id, 's1', NOW);
+  assert.throws(() => register(one, id, 's1', NOW), /already registered/);
+  const two = register(one, id, 's2', NOW);
+  assert.throws(() => register(two, id, 's3', NOW), /seats of this event are taken/);
+  assert.equal(ticketsOf(cancelTicket(two, ticketFor(two, id, 's1').code, NOW), id).length, 1);
+});
+
+test('nobody can register when registration is closed or the event has started', () => {
+  const { data, id } = withEvent();
+  assert.throws(() => register(setOpen(data, id, false, NOW), id, 's1', NOW), /closed/);
+  assert.throws(() => register(data, id, 's1', new Date(2027, 2, 12, 18, 0)), /already started/);
+  assert.doesNotThrow(() => register(data, id, 's1', new Date(2027, 2, 12, 17, 59)));
+});
+
+test('check-in takes the code of this event, on the day, once', () => {
+  const start = withEvent();
+  const data = register(start.data, start.id, 's1', NOW);
+  const { code } = ticketFor(data, start.id, 's1');
+  const day = new Date(2027, 2, 12, 9, 0);
+
+  assert.throws(() => checkIn(data, start.id, code, NOW), /opens on/);
+  assert.throws(() => checkIn(data, start.id, 'NOCODE', day), /no ticket with the code NOCODE/);
+  const other = ticketsOf(data, byTitle(data, 'Spring Hackathon').id)[0].code;
+  assert.throws(() => checkIn(data, start.id, other, day), /is for Spring Hackathon/);
+
+  const checkedIn = checkIn(data, start.id, ` ${code.toLowerCase()} `, day);
+  assert.equal(ticketFor(checkedIn, start.id, 's1').present, true);
+  assert.throws(() => checkIn(checkedIn, start.id, code, day), /already checked in/);
+  assert.throws(() => cancelTicket(checkedIn, code, day), /already checked in/);
+});
+
+test('a certificate needs the check-in and the start of the event', () => {
+  const start = withEvent();
+  const data = register(start.data, start.id, 's1', NOW);
+  const ticket = ticketFor(data, start.id, 's1');
+  const present = ticketFor(setPresent(data, ticket.code, true), start.id, 's1');
+  const after = new Date(2027, 2, 12, 18, 0);
+  assert.equal(hasCertificate(data, ticket, after), false);
+  assert.equal(hasCertificate(data, present, NOW), false);
+  assert.equal(hasCertificate(data, present, after), true);
+});
+
+test('an event needs a title, a place, a future start and a sensible number of seats', () => {
+  const wrong = [{ title: ' ' }, { venue: '' }, { date: '' }, { date: '2027-02-10' }, { time: '' }, { capacity: '0' }, { capacity: '2.5' }, { capacity: 'x' }, { capacity: '5001' }];
+  for (const changes of wrong) assert.throws(() => withEvent(changes), { name: 'Error' }, JSON.stringify(changes));
+});
+
+test('an event can’t shrink below its registrations, and a past one stays as it was', () => {
+  const data = sample();
+  const full = byTitle(data, 'Photography Club Exhibition');
+  assert.throws(() => saveEvent(data, full.id, { ...FORM, capacity: '11' }, NOW), /at least 12 seats/);
+  assert.equal(findEvent(saveEvent(data, full.id, { ...full, capacity: '12' }, NOW), full.id).capacity, 12);
+
+  const past = byTitle(data, 'Annual Cultural Fest');
+  assert.throws(() => saveEvent(data, past.id, FORM, NOW), /started/);
+  assert.throws(() => deleteEvent(data, past.id, NOW), /started/);
+  assert.throws(() => setOpen(data, past.id, false, NOW), /started/);
+});
+
+test('deleting an event deletes its tickets and no others', () => {
+  const data = sample();
+  const event = byTitle(data, 'Spring Hackathon');
+  const next = deleteEvent(data, event.id, NOW);
+  assert.equal(next.tickets.length, data.tickets.length - 38);
+  assert.equal(findEvent(next, event.id), undefined);
+});
+
+test('the sample data fits any day of the year', () => {
+  for (const now of [NOW, new Date(2026, 11, 31, 23, 59), new Date(2028, 1, 29, 0, 0)]) {
+    const data = createSampleData(now);
+    assert.ok(data.events.some((e) => e.date === dateOf(now)), 'no event today');
+    assert.equal(new Set(data.tickets.map((t) => t.code)).size, data.tickets.length);
+    for (const event of data.events) {
+      const tickets = ticketsOf(data, event.id);
+      assert.ok(tickets.length > 0 && tickets.length <= event.capacity, event.title);
+      assert.equal(new Set(tickets.map((t) => t.studentId)).size, tickets.length, `${event.title} has a student twice`);
+    }
+  }
+});
+
+test('a QR reader gets the ticket code back', () => {
+  const { width, path } = qrPath('K7MP3X');
+  const scale = 4;
+  const pixels = new Uint8ClampedArray((width * scale) ** 2 * 4).fill(255);
+  for (const [, x, y] of path.matchAll(/M(\d+) (\d+)/g)) {
+    for (let dy = 0; dy < scale; dy++) {
+      for (let dx = 0; dx < scale; dx++) {
+        const i = ((Number(y) * scale + dy) * width * scale + Number(x) * scale + dx) * 4;
+        pixels.fill(0, i, i + 3);
+      }
+    }
+  }
+  assert.equal(jsQR(pixels, width * scale, width * scale)?.data, 'K7MP3X');
+});
