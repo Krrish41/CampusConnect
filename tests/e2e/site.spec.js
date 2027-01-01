@@ -118,8 +118,12 @@ test('the login takes the chosen seat, and the new ticket is printed', async ({ 
   const printed = page.getByRole('complementary', { name: 'Your new ticket' });
   await expect(printed).toContainText('Spring Hackathon');
   await expect(printed).toContainText(`Seat ${seat}`);
+  // On a large screen the last line stands in the hall and would cover the ticket.
+  const lastLine = page.locator('.site-footer');
+  if (page.viewportSize().width >= 1000) await expect(lastLine).toBeHidden();
   await printed.getByRole('button', { name: 'Close' }).click();
   await expect(printed).toHaveCount(0);
+  await expect(lastLine).toBeVisible();
   // A reload doesn't try to take the seat again.
   await page.reload();
   await expect(page.getByRole('status')).toHaveText(`Seat ${seat} is yours.`);
@@ -302,6 +306,20 @@ test('the door opens for a ticket that is dragged to the reader, and only on the
   // The ticket for next week has no open door yet.
   await page.getByRole('button', { name: 'AI and Ethics Symposium' }).click();
   await expect(page.getByRole('link', { name: 'Go to the door' })).toHaveCount(0);
+});
+
+test('the things on the posters are drawn, also after a visit to another page', async ({ page }) => {
+  const isDrawn = (canvas) => canvas.width > 0 && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value > 0);
+  await page.goto('/');
+  const things = page.locator('canvas.thing');
+  for (const thing of [things.first(), things.last(), things.first()]) {
+    await thing.scrollIntoViewIfNeeded();
+    await expect.poll(() => thing.evaluate(isDrawn)).toBe(true);
+  }
+  await page.locator('a.poster').first().click();
+  await page.getByRole('link', { name: 'All events' }).click();
+  await things.first().scrollIntoViewIfNeeded();
+  await expect.poll(() => things.first().evaluate(isDrawn)).toBe(true);
 });
 
 test('with reduced motion nothing moves, and the door works with the keyboard', async ({ page }) => {

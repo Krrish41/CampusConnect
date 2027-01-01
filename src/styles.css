@@ -637,6 +637,11 @@ main:has(.door-page.inside) + .site-footer {
     pointer-events: auto;
   }
 
+  /* The printed ticket stands in the same corner. */
+  main:has(.printer) + .site-footer {
+    visibility: hidden;
+  }
+
   .hall-page:last-child .hall-text {
     padding-bottom: 88px;
   }
@@ -1061,6 +1066,9 @@ main:has(.door-page.inside) + .site-footer {
 
 .thing.near {
   background-image: var(--sheet);
+}
+
+.thing:is(.near, .arriving) {
   animation: arrive 0.5s var(--settle);
 }
 

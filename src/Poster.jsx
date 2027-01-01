@@ -1,68 +1,85 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { Link, useViewTransitionState } from 'react-router-dom';
 import { shareIn } from './motion.js';
 import { pictureOf } from './pictures.js';
+import { forget, prepare, sheetOf, VIEWS } from './sheets.js';
 import { dayParts, WideTitle } from './Ticket.jsx';
 import { stockOf } from './ticket-art.js';
 import { wantsStillness } from './useShine.js';
 
-const VIEWS = { across: 5, down: 3, count: 15 };
-
 // Shows one of the 15 views of the thing, from -1 (looks to the left) to 1.
-function turnTo(element, side) {
+function turnTo(canvas, side, state) {
+  const sheet = sheetOf(canvas.dataset.sheet);
   const view = Math.round(((side + 1) / 2) * (VIEWS.count - 1));
-  const column = view % VIEWS.across;
-  const row = Math.floor(view / VIEWS.across);
-  element.style.backgroundPosition = `${(column / (VIEWS.across - 1)) * 100}% ${(row / (VIEWS.down - 1)) * 100}%`;
-}
-
-// Shows a picture after it is decoded, so that the page does not stop for it while it scrolls.
-function bring(thing) {
-  const image = new Image();
-  image.src = thing.style.getPropertyValue('--sheet').slice(5, -2);
-  const show = () => thing.classList.add('near');
-  image.decode().then(show, show);
+  if (!sheet || (state.sheet === sheet && state.view === view)) return;
+  const { size, picture } = sheet;
+  if (canvas.width !== size) canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, size, size);
+  context.drawImage(picture, (view % VIEWS.across) * size, Math.floor(view / VIEWS.across) * size, size, size, 0, 0, size, size);
+  Object.assign(state, { sheet, view });
 }
 
 // Lets the things on all posters inside `ref` look at the pointer. Without a pointer they turn while the page is
-// scrolled. Pictures load when they are nearly in view. `key` changes when there are other posters.
+// scrolled. Their pictures are prepared long before they are in view. `key` changes when there are other posters.
 export function useTurning(ref, key) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const scope = ref.current;
     if (!scope) return;
     const isStill = wantsStillness();
-    const sides = new Map();
+    const things = new Map();
     const pointer = { x: null };
     let frame = 0;
     let last = 0;
+    const show = (canvas) => {
+      const state = things.get(canvas);
+      if (state) turnTo(canvas, state.side, state);
+    };
+    // Two events may have the same picture.
+    const release = ({ dataset }) => {
+      if (![...things.keys()].some((other) => other.dataset.sheet === dataset.sheet)) forget(dataset.sheet);
+    };
+    // As many pixels as the screen shows, but not more than the file has.
+    const request = async (canvas) => {
+      const size = Math.min(VIEWS.pixels, Math.ceil(canvas.offsetWidth * Math.min(devicePixelRatio, 2)));
+      if (!size || sheetOf(canvas.dataset.sheet)?.size >= size) return;
+      await prepare(canvas.dataset.sheet, size);
+      if (!things.has(canvas)) return release(canvas);
+      if (!canvas.width) canvas.classList.add('arriving');
+      show(canvas);
+    };
     const watcher = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
           if (isIntersecting) {
-            if (!sides.has(target)) bring(target);
-            sides.set(target, sides.get(target) ?? 0);
-          } else sides.delete(target);
+            if (!things.has(target)) things.set(target, { side: 0 });
+            request(target);
+          } else if (things.delete(target)) release(target);
         }
         start();
       },
-      { rootMargin: '500px 0px' }
+      // On a large screen this is the whole programme. A phone prepares what comes next.
+      { rootMargin: innerWidth < 700 ? '50% 0px' : '200% 0px' }
     );
-    scope.querySelectorAll('.thing').forEach((thing) => watcher.observe(thing));
+    scope.querySelectorAll('canvas.thing').forEach((canvas) => {
+      canvas.width = 0;
+      if (sheetOf(canvas.dataset.sheet)) turnTo(canvas, 0, {}); // back from another page
+      watcher.observe(canvas);
+    });
 
     const draw = (time) => {
       const share = shareIn(time - last, 0.14);
       last = time;
       let isResting = true;
-      const places = [...sides.keys()].map((thing) => [thing, thing.getBoundingClientRect()]);
-      for (const [thing, box] of places) {
+      const places = [...things].map(([canvas, state]) => [canvas, state, canvas.getBoundingClientRect()]);
+      for (const [canvas, state, box] of places) {
         const middle = [box.left + box.width / 2, box.top + box.height / 2];
         const wanted = pointer.x === null ? (innerHeight / 2 - middle[1]) / innerHeight : (pointer.x - middle[0]) / (innerWidth * 0.45);
         const goal = Math.max(-1, Math.min(1, wanted));
-        const side = sides.get(thing) + (goal - sides.get(thing)) * share;
-        sides.set(thing, side);
-        turnTo(thing, side);
-        thing.parentElement.style.setProperty('--side', side.toFixed(3));
-        if (Math.abs(goal - side) > 0.01) isResting = false;
+        state.side += (goal - state.side) * share;
+        show(canvas);
+        canvas.parentElement.style.setProperty('--side', state.side.toFixed(3));
+        if (Math.abs(goal - state.side) > 0.01) isResting = false;
       }
       frame = isResting ? 0 : requestAnimationFrame(draw);
     };
@@ -75,19 +92,25 @@ export function useTurning(ref, key) {
       pointer.x = e.pointerType === 'touch' ? null : e.clientX;
       start();
     };
+    const resize = () => things.forEach((_, canvas) => request(canvas));
     addEventListener('pointermove', point, { passive: true });
     addEventListener('scroll', start, { passive: true });
+    addEventListener('resize', resize);
     return () => {
       cancelAnimationFrame(frame);
       watcher.disconnect();
       removeEventListener('pointermove', point);
       removeEventListener('scroll', start);
+      removeEventListener('resize', resize);
     };
   }, [ref, key]);
 }
 
+// `isNear`: a still picture in a form. On the posters of the programme, `useTurning` draws it.
 export function Thing({ picture, isNear }) {
-  return <div className={isNear ? 'thing near' : 'thing'} style={{ '--sheet': `url("${pictureOf(picture)}")` }} />;
+  const sheet = pictureOf(picture);
+  if (!isNear) return <canvas className="thing" data-sheet={sheet} width="0" height="0" aria-hidden="true" />;
+  return <div className="thing near" style={{ '--sheet': `url("${sheet}")` }} />;
 }
 
 export function PosterFace({ event, note, isNear }) {
