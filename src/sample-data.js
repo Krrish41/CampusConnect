@@ -18,7 +18,7 @@ const EVENTS = [
   ['Inter-Department Debate', -41, '15:00', 'Liberal Arts Hall', 70, 26, true, 'megaphone', 'Six departments, one motion, four minutes each.'],
   ['Annual Cultural Fest', -27, '16:00', 'Open Air Theatre', 250, 39, true, 'drum', 'Music, dance and food from every hostel block.'],
   ['Mental Health Awareness Walk', -16, '07:00', 'Campus Green Loop', 200, 31, false, 'ball', 'Three kilometres before breakfast, at a pace for talking.'],
-  ['Placement Drive Prep', -9, '10:30', 'Career Cell Center', 150, 34, true, 'laptop', 'Mock interviews with people who passed the real ones.'],
+  ['Placement Drive Prep', -9, '10:30', 'Career Cell Centre', 150, 34, true, 'laptop', 'Mock interviews with people who passed the real ones.'],
   ['Open Source Sprint', 0, '18:00', 'Code Garage', 60, 28, true, 'laptop', 'Pick an open issue, find a partner, and send your first pull request tonight.'],
   ['Robotics Workshop', 3, '10:00', 'Lab Complex 3', 40, 33, false, 'robot', 'Build a line follower from a box of parts and race it at four o’clock.'],
   ['Photography Club Exhibition', 5, '17:00', 'Fine Arts Gallery', 12, 12, false, 'camera', 'Twelve seats, twelve prints, and the people who took them.'],

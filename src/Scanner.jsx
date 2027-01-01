@@ -46,7 +46,7 @@ export default function Scanner({ onCode, onClose }) {
         };
         look();
       } catch {
-        if (!isOver) setMessage('This browser gives no camera to the page. Type the code instead.');
+        if (!isOver) setMessage('The browser doesn’t let this page use the camera. Type the code instead.');
       }
     };
     const stop = () => stream?.getTracks().forEach((track) => track.stop());
@@ -61,7 +61,7 @@ export default function Scanner({ onCode, onClose }) {
   return (
     <div className="scanner">
       <div className="scanner-window">
-        <video ref={video} muted playsInline aria-label="Picture of the camera" />
+        <video ref={video} muted playsInline aria-label="Camera picture" />
         <div className="beam" aria-hidden="true" />
       </div>
       <p role="status">{message}</p>

@@ -92,7 +92,7 @@ export default function EventPage() {
         {canBook && (
           <div className="seat-choice">
             <div className="stepper" role="group" aria-label="Choose a seat">
-              <button type="button" className="step" onClick={() => step(-1)} aria-label="Free seat before">
+              <button type="button" className="step" onClick={() => step(-1)} aria-label="Previous free seat">
                 <span className="arrow back" />
               </button>
               <output>Seat {seat}</output>

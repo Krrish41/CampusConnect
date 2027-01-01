@@ -45,11 +45,11 @@ export default function Certificate() {
         <p>
           took part in <strong>{event.title}</strong>
           <br />
-          on {formatDay(event.date)} at {event.venue}, on seat {ticket.seat}
+          on {formatDay(event.date)} at {event.venue}, in seat {ticket.seat}
         </p>
         <SeatPlan event={event} tickets={ticketsOf(data, event.id).filter((t) => t.present)} own={ticket.seat} />
         <p className="muted">
-          Every dot is a seat. The shiny ones were there, the gold one was yours.
+          Every dot is a seat. The shiny ones had a guest, the gold one was yours.
           <br />
           Ticket {ticket.code}. Sample from a prototype, not a real certificate.
         </p>

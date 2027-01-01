@@ -55,7 +55,7 @@ npm run dev
 
 Open http://localhost:5173/.
 
-## How it works
+## How the code is organised
 
 [rules.js](src/rules.js) holds what students and admins may do, as plain functions that take the data and return new data or refuse with a message. It knows nothing about React or the browser, so the tests call it directly. [store.js](src/store.js) keeps the result in `localStorage`, and [sample-data.js](src/sample-data.js) makes the students, events and tickets.
 
@@ -79,7 +79,7 @@ GitHub Actions runs both on every push to `main`. Vercel builds and publishes th
 
 - No server. Two people on two computers don't see each other's changes.
 - The login shows the two roles and protects nothing. Both passwords are public.
-- The door of the student is a picture of a door. It checks the real ticket of the demo, but no device is behind it.
+- The door that students go through is a picture. It checks the ticket against the sample data, and no real reader is behind it.
 - It sends no emails, and the certificates are samples.
 
 ## License

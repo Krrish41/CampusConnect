@@ -43,11 +43,11 @@ export function Calendar({ start, selected, onPick, dayOf, hasFocus }) {
   return (
     <div className="calendar">
       <div className="calendar-head">
-        <button type="button" className="step" onClick={() => setActive(plusMonths(active, -1))} aria-label="Month before">
+        <button type="button" className="step" onClick={() => setActive(plusMonths(active, -1))} aria-label="Previous month">
           <span className="arrow back" />
         </button>
         <p aria-live="polite">{monthName.format(at(first))}</p>
-        <button type="button" className="step" onClick={() => setActive(plusMonths(active, 1))} aria-label="Month after">
+        <button type="button" className="step" onClick={() => setActive(plusMonths(active, 1))} aria-label="Next month">
           <span className="arrow" />
         </button>
       </div>

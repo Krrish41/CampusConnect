@@ -130,6 +130,9 @@ function ManagedEvent({ event, tickets, isPast, onEdit, onDelete }) {
   );
 }
 
+const lostTickets = (n) =>
+  n === 0 ? 'Nobody has a ticket for it yet.' : n === 1 ? 'The one ticket for it is deleted too.' : `The ${n} tickets for it are deleted too.`;
+
 // The event whose door opens next.
 function NextDoor({ event, tickets, today }) {
   const present = tickets.filter((t) => t.present).length;
@@ -140,7 +143,7 @@ function NextDoor({ event, tickets, today }) {
       <div className="ticket-width">
         <Ticket event={event} tickets={tickets} />
       </div>
-      <p>{isToday ? `${present} of ${tickets.length} guests of ${event.title} are in the hall.` : `${tickets.length} guests have a ticket for ${event.title}.`}</p>
+      <p>{isToday ? `${present} of ${tickets.length} guests of ${event.title} are in the hall.` : `${tickets.length} ${tickets.length === 1 ? 'guest has' : 'guests have'} a ticket for ${event.title}.`}</p>
       <Link className="button" to={`/manage/${event.id}`} viewTransition>
         {isToday ? 'Check guests in' : 'See who is coming'}
       </Link>
@@ -232,7 +235,7 @@ export default function Manage() {
       {open?.kind === 'delete' && (
         <ConfirmDialog
           title={`Delete ${open.event.title}?`}
-          text={`The ${ticketsOf(data, open.event.id).length} tickets for it are deleted, too. This can’t be undone.`}
+          text={`${lostTickets(ticketsOf(data, open.event.id).length)} This can’t be undone.`}
           action="Delete event"
           keep="Keep event"
           onConfirm={() => change((old, at) => deleteEvent(old, open.event.id, at))}
