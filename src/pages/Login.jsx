@@ -23,13 +23,16 @@ export default function Login() {
   useTitle('Log in');
 
   // To the page that asked for the login, or to the first page of the role.
-  const placeFor = (key) => (state?.from && state.needs === key ? state.from : START[key]);
-  if (role && (!state?.needs || state.needs === role)) return <Navigate to={placeFor(role)} replace />;
+  if (role && (!state?.needs || state.needs === role)) {
+    return <Navigate to={state?.from ?? START[role]} replace state={state?.take ? { take: state.take } : null} />;
+  }
 
   const enter = (mail, word) => {
+    if (!mail.trim()) return setError('Type your email.');
+    if (!word) return setError('Type your password.');
     const next = logIn(mail, word);
-    if (next) navigate(placeFor(next), { replace: true });
-    else setError('Email or password is wrong.');
+    if (!next) setError('Email or password is wrong.');
+    else if (state?.needs && state.needs !== next) navigate(START[next], { replace: true });
   };
   const submit = (event) => {
     event.preventDefault();
@@ -44,7 +47,11 @@ export default function Login() {
   return (
     <div className="page">
       <h1 className="title">Who is coming in?</h1>
-      {state?.needs && <p>This page is for {state.needs === 'admin' ? 'admins' : 'students'}. Log in with that account.</p>}
+      {state?.take ? (
+        <p>Log in as a student to take seat {state.take}.</p>
+      ) : (
+        state?.needs && <p>This page is for {state.needs === 'admin' ? 'admins' : 'students'}. Log in with that account.</p>
+      )}
       <div className="passes">
         {ROLES.map(([key, label, stock, text]) => (
           <button
@@ -68,7 +75,7 @@ export default function Login() {
           </button>
         ))}
       </div>
-      <form className="login-form" onSubmit={submit}>
+      <form className="login-form" noValidate onSubmit={submit}>
         <p>
           Or type a demo login: {DEMO_LOGINS.student.email} with {DEMO_LOGINS.student.password}, {DEMO_LOGINS.admin.email} with{' '}
           {DEMO_LOGINS.admin.password}.

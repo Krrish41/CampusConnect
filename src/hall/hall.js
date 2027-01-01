@@ -98,7 +98,9 @@ function compile(gl, vertex, pixel) {
   return { program, spots };
 }
 
-// The title of the event on the screen behind the stage, every line as wide as the screen.
+// The title of the event on the screen behind the stage, every line as wide as the screen. Letters that would get too
+// narrow for that get smaller, too.
+const NARROWEST = 0.62;
 function drawScreen({ lines, footer, colour }) {
   const canvas = new OffscreenCanvas(1280, 720);
   const pen = canvas.getContext('2d');
@@ -107,17 +109,24 @@ function drawScreen({ lines, footer, colour }) {
   pen.fillStyle = '#14211d';
   pen.textBaseline = 'alphabetic';
   const high = Math.min(230, 430 / lines.length);
-  lines.forEach((line, i) => {
+  let top = 60;
+  for (const line of lines) {
     pen.font = `900 ${high}px "Anybody Variable", sans-serif`;
-    const wide = pen.measureText(line).width;
+    const fill = 1160 / pen.measureText(line).width;
+    const size = Math.min(1, fill / NARROWEST);
     pen.save();
-    pen.translate(60, 60 + high * 0.78 + i * high * 0.98);
-    pen.scale(Math.min(2.1, 1160 / wide), 1);
+    pen.translate(60, top + high * size * 0.78);
+    pen.scale(Math.min(2.1, fill), size);
     pen.fillText(line, 0, 0);
     pen.restore();
+    top += high * size * 0.98;
+  }
+  footer.forEach((line, i) => {
+    const font = (size) => `700 ${size}px "Atkinson Hyperlegible Next Variable", sans-serif`;
+    pen.font = font(50);
+    pen.font = font(50 * Math.min(1, 1160 / pen.measureText(line).width));
+    pen.fillText(line, 60, 610 + i * 62);
   });
-  pen.font = '700 50px "Atkinson Hyperlegible Next Variable", sans-serif';
-  footer.forEach((line, i) => pen.fillText(line, 60, 610 + i * 62));
   return canvas;
 }
 
@@ -238,15 +247,36 @@ export function createHall(canvas, { event, colour, screen, picture, still, onHo
     return fitted;
   }
 
+  // What a guest sees from a seat. Where the header stands above the picture, the screen of the hall is further down. A
+  // tall picture is too narrow for the screen: it looks wider, and if that is not enough, from a little further back.
+  const WIDEST = 1.9;
+  const corners = [-0.5, 0.5].flatMap((side) => [0, 0.5625].map((up) => [side * wide, screenAt[1] + up * wide, screenAt[2]]));
+  let seated = {};
+  function sit(number, aspect) {
+    if (seated.number === number && seated.aspect === aspect) return seated;
+    const { at } = seats[Math.min(number, count) - 1];
+    const ahead = Math.atan2(middle[0] - at[0], middle[2] - at[2]);
+    const isNarrow = canvas.clientWidth < 1000;
+    const from = (back) => {
+      const out = 1 + (0.25 + back) / Math.hypot(at[0], at[2]);
+      const eye = [at[0] * out, at[1] + 1.52 + back * 0.5, at[2] * out];
+      const far = Math.hypot(eye[0], eye[2] - middle[2]);
+      const high = middle[1] * 0.8 + (isNarrow ? far * 0.22 : 0);
+      const m = look(eye, [eye[0] + Math.sin(ahead) * far, high, eye[2] + Math.cos(ahead) * far]);
+      const beside = corners.map(([x, y, z]) => Math.abs((m[0] * x + m[4] * y + m[8] * z + m[12]) / (m[2] * x + m[6] * y + m[10] * z + m[14])));
+      return { number, aspect, eye, far, high, ahead, open: isNarrow ? Math.max(0.98, 2 * Math.atan((Math.max(...beside) * 1.14) / aspect)) : 0.98 };
+    };
+    seated = from(0);
+    for (let back = 0.25; seated.open > WIDEST && back < reach * 2; back += 0.25) seated = from(back);
+    return seated;
+  }
+
   function goal(time) {
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     if (view.kind === 'seat') {
-      const { at } = seats[Math.min(view.seat, count) - 1];
-      const back = Math.hypot(at[0], at[2]);
-      const turn = Math.atan2(middle[0] - at[0], middle[2] - at[2]) + drag.turn * 1.9 - lean.x * 0.07;
-      const eye = [at[0] * (1 + 0.25 / back), at[1] + 1.52, at[2] * (1 + 0.25 / back)];
-      const far = Math.hypot(at[0], at[2] - middle[2]);
-      return { eye, target: [eye[0] + Math.sin(turn) * far, middle[1] * 0.8 - lean.y * far * 0.04 + (aspect < 1 ? far * 0.22 : 0), eye[2] + Math.cos(turn) * far], open: aspect < 1 ? 1.25 : 0.98 };
+      const { eye, far, high, ahead, open } = sit(view.seat, aspect);
+      const turn = ahead + drag.turn * 1.9 - lean.x * 0.07;
+      return { eye, target: [eye[0] + Math.sin(turn) * far, high - lean.y * far * 0.04, eye[2] + Math.cos(turn) * far], open };
     }
     if (view.kind === 'entrance') {
       const back = reach * 1.9 + 4;

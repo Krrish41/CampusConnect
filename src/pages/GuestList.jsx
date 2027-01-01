@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { PageTitle } from '../components.jsx';
 import Hall from '../hall/Hall.jsx';
 import { useWideScreen } from '../hall/useWideScreen.js';
 import { checkIn, dateOf, findEvent, formatDay, setPresent, ticketsOf } from '../rules.js';
@@ -56,7 +57,7 @@ export default function GuestList() {
           <Link to="/manage" viewTransition>
             All events
           </Link>
-          <h1 className="title">{event.title}</h1>
+          <PageTitle>{event.title}</PageTitle>
           <p className="lead">
             {formatDay(event.date)}, {event.time}
             <br />
@@ -70,7 +71,7 @@ export default function GuestList() {
           </p>
           {isOpen ? (
             <>
-              <form className="check-in" onSubmit={submit}>
+              <form className="check-in" noValidate onSubmit={submit}>
                 <label>
                   Ticket code
                   <input name="code" required maxLength={12} autoComplete="off" autoCapitalize="characters" spellCheck={false} />

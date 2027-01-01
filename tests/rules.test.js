@@ -4,7 +4,7 @@ import jsQR from 'jsqr';
 import { qrPath } from '../src/qr.js';
 import {
   cancelTicket, checkIn, dateOf, deleteEvent, findEvent, hasCertificate, register, saveEvent, setOpen, setPresent,
-  ticketFor, ticketsOf,
+  hasFreeSeats, ticketFor, ticketsOf,
 } from '../src/rules.js';
 import { createSampleData } from '../src/sample-data.js';
 import { seatPlan } from '../src/ticket-art.js';
@@ -46,6 +46,13 @@ test('nobody can register when registration is closed or the event has started',
   assert.doesNotThrow(() => register(data, id, 's1', undefined, new Date(2027, 2, 12, 17, 59)));
 });
 
+test('full, closed and started events have no free seats', () => {
+  const data = sample();
+  const free = data.events.filter((e) => hasFreeSeats(data, e, NOW)).map((e) => e.title);
+  assert.ok(free.includes('Spring Hackathon'));
+  for (const title of ['Photography Club Exhibition', 'Robotics Workshop', 'Annual Cultural Fest']) assert.ok(!free.includes(title), title);
+});
+
 test('check-in takes the code of this event, on the day, once', () => {
   const start = withEvent();
   const data = register(start.data, start.id, 's1', undefined, NOW);
@@ -54,6 +61,7 @@ test('check-in takes the code of this event, on the day, once', () => {
 
   assert.throws(() => checkIn(data, start.id, code, NOW), /opens on/);
   assert.throws(() => checkIn(data, start.id, 'NOCODE', day), /no ticket with the code NOCODE/);
+  assert.throws(() => checkIn(data, start.id, ' ', day), /Type the code/);
   const other = ticketsOf(data, byTitle(data, 'Spring Hackathon').id)[0].code;
   assert.throws(() => checkIn(data, start.id, other, day), /is for Spring Hackathon/);
 

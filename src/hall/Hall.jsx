@@ -11,8 +11,9 @@ const OVERVIEW = { kind: 'overview' };
 const NO_SHIFT = [0, 0];
 
 // The hall of an event. `showArrivals`: only guests who are checked in sit in their seats, the others’ seats are gold.
-// `label(seat)` says what the small sign at the pointer shows. Without WebGL there is the seating plan instead.
-export default function Hall({ event, tickets, own, view = OVERVIEW, shift = NO_SHIFT, showArrivals, onPick, label }) {
+// `label(seat)` says what the small sign at the pointer shows. `screen` is the text on the screen of a hall
+// without an event. Without WebGL there is the seating plan instead.
+export default function Hall({ event, tickets, own, view = OVERVIEW, shift = NO_SHIFT, showArrivals, onPick, label, screen }) {
   const canvas = useRef(null);
   const hall = useRef(null);
   const pick = useRef(onPick);
@@ -32,7 +33,7 @@ export default function Hall({ event, tickets, own, view = OVERVIEW, shift = NO_
     hall.current = createHall(element, {
       event: { id, capacity },
       colour,
-      screen: { lines: titleLines(title), footer: [`${formatDay(date)}, ${time}`, venue], colour },
+      screen: { ...(screen ?? { lines: titleLines(title), footer: [`${formatDay(date)}, ${time}`, venue] }), colour },
       picture: pictureOf(picture),
       still: wantsStillness(),
       onHover: setPointed,
@@ -43,13 +44,13 @@ export default function Hall({ event, tickets, own, view = OVERVIEW, shift = NO_
       hall.current?.destroy();
       hall.current = null;
     };
-  }, [isReady, round, id, capacity, title, date, time, venue, picture]);
+  }, [isReady, round, id, capacity, title, date, time, venue, picture, screen]);
 
   const marks = useMemo(
     () => new Map(tickets.filter((t) => t.seat !== own || t.present).map((t) => [t.seat, showArrivals && !t.present ? 'expected' : 'guest'])),
     [tickets, own, showArrivals]
   );
-  useEffect(() => hall.current?.setSeats(marks, own), [isReady, round, marks, own, id, capacity, title, date, time, venue, picture]);
+  useEffect(() => hall.current?.setSeats(marks, own), [isReady, round, marks, own, id, capacity, title, date, time, venue, picture, screen]);
   const [x, y] = shift;
   useEffect(() => hall.current?.setShift(x, y), [isReady, round, x, y, capacity]);
   const { kind, seat, takes } = view;

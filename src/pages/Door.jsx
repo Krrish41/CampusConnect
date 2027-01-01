@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { PageTitle } from '../components.jsx';
 import Hall from '../hall/Hall.jsx';
 import { useWideScreen } from '../hall/useWideScreen.js';
 import { checkIn, dateOf, findEvent, formatDay, ticketsOf } from '../rules.js';
 import { DEMO_LOGINS } from '../sample-data.js';
 import { change, useStore } from '../store.js';
-import { Ticket } from '../Ticket.jsx';
+import { Ticket, Venue } from '../Ticket.jsx';
 import { stockOf } from '../ticket-art.js';
 import { useShine, wantsStillness } from '../useShine.js';
 import { useTitle } from '../useTitle.js';
@@ -118,7 +119,9 @@ export default function Door() {
       {phase !== 'inside' && (
         <div className="wall-front" aria-hidden="true">
           <div className="doorway">
-            <p className="door-sign">{event.venue}</p>
+            <p className="door-sign">
+              <Venue name={event.venue} room={24} lines={3} />
+            </p>
             <div className="leaf">
               <i />
             </div>
@@ -145,7 +148,7 @@ export default function Door() {
         <Link to={`/tickets/${code}`} viewTransition>
           Back to my ticket
         </Link>
-        <h1 className="title small">{isIn ? `You are in. Seat ${seat}.` : event.title}</h1>
+        <PageTitle className="title small">{isIn ? `You are in. Seat ${seat}.` : event.title}</PageTitle>
         {isIn ? (
           <p>The gold seats are for guests who are still on their way. Drag the picture to look around.</p>
         ) : isToday ? (

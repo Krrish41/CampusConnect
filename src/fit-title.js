@@ -1,4 +1,5 @@
 // Sets every line of a ticket title so that it fills the ticket: first the size, then the width axis of the font.
+// For the heading of a page it measures the longest word, because a line may break, but not a word.
 import { useSyncExternalStore } from 'react';
 import { titleLines } from './ticket-art.js';
 
@@ -6,12 +7,14 @@ const FONT = '"Anybody Variable"';
 const BODY = 32.8; // em the ticket has for a line, the same number as in styles.css
 const ROOM = 8.9; // em for all lines together
 const AXIS = { min: 50, start: 118, max: 150 };
+const HEADING = 88; // the width axis of .title in styles.css
 
 let isReady = false;
 const waiting = new Set();
 async function loadFont() {
-  const load = () => document.fonts.load(`900 100px ${FONT}`);
-  // Empty means that the stylesheet with the font has not arrived yet.
+  // The second font is for the small lines on the screen of the hall.
+  const load = async () => (await Promise.all([FONT, '"Atkinson Hyperlegible Next Variable"'].map((font) => document.fonts.load(`700 100px ${font}`)))).flat();
+  // Empty means that the stylesheet with the fonts has not arrived yet.
   if ((await load()).length === 0 && document.readyState !== 'complete') {
     await new Promise((done) => window.addEventListener('load', done, { once: true }));
     await load();
@@ -70,4 +73,14 @@ export function fitTitle(title) {
     );
   }
   return fitted.get(title);
+}
+
+const longest = new Map();
+
+// The width of the widest word in em. styles.css makes the letters smaller where the place is narrower than that.
+export function longestWord(text) {
+  const words = text.split(/\s+/);
+  if (!isReady) return Math.max(...words.map((word) => word.length)) * 0.7;
+  if (!longest.has(text)) longest.set(text, Math.max(...words.map((word) => widthAt(measure(word), HEADING))).toFixed(2));
+  return longest.get(text);
 }

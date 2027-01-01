@@ -46,6 +46,8 @@ test('a student takes a seat, the admin checks the ticket in, and the certificat
   await seats(page).fill('1');
   await page.getByRole('button', { name: 'Save event' }).click();
   await expect(item(page, 'Chess Night')).toContainText('0 of 1 seats taken');
+  await expect(item(page, 'Chess Night')).toContainText('Saved. Students can take their seats now.');
+  await expect(item(page, 'Chess Night').getByRole('heading')).toBeInViewport();
   await logOut(page);
 
   await logIn(page, 'student');
@@ -104,21 +106,143 @@ test('the login is checked and leads to the page that asked for it', async ({ pa
   await expect(page).toHaveURL('/tickets');
 });
 
-test('the chosen seat survives the login, and the new ticket is printed', async ({ page }) => {
+test('the login takes the chosen seat, and the new ticket is printed', async ({ page }) => {
   await page.goto('/');
   await poster(page, 'Hackathon').click();
   await page.getByRole('button', { name: 'Next free seat' }).click();
   await page.getByRole('button', { name: 'Next free seat' }).click();
   const seat = (await page.locator('output').innerText()).replace('Seat ', '');
   await page.getByRole('button', { name: `Log in and take seat ${seat}` }).click();
+  await expect(page.getByText(`Log in as a student to take seat ${seat}.`)).toBeVisible();
   await pass(page, 'student').click();
-  await page.getByRole('button', { name: `Take seat ${seat}` }).click();
   const printed = page.getByRole('complementary', { name: 'Your new ticket' });
   await expect(printed).toContainText('Spring Hackathon');
   await expect(printed).toContainText(`Seat ${seat}`);
   await printed.getByRole('button', { name: 'Close' }).click();
   await expect(printed).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Open my ticket' })).toBeVisible();
+  // A reload doesn't try to take the seat again.
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText(`Seat ${seat} is yours.`);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('a seat that is gone after the login is not taken, and the hall stays open', async ({ page, context }) => {
+  await logIn(page, 'admin');
+  await page.getByRole('button', { name: 'Open registration for Robotics Workshop' }).click(); // now the data is stored
+  await logOut(page);
+  await page.goto('/events/9');
+  const seat = Number((await page.locator('output').innerText()).replace('Seat ', ''));
+  await page.getByRole('button', { name: `Log in and take seat ${seat}` }).click();
+  await expect(page).toHaveURL('/login');
+  // Somebody takes the seat in another tab.
+  const other = await context.newPage();
+  await other.goto('/login');
+  await other.evaluate((taken) => {
+    const data = JSON.parse(localStorage.getItem('campusconnect-data'));
+    data.tickets.push({ code: 'ABCDEF', eventId: '9', studentId: 's40', seat: taken, present: false });
+    localStorage.setItem('campusconnect-data', JSON.stringify(data));
+  }, seat);
+  await other.close();
+  await pass(page, 'student').click();
+  await expect(page.getByRole('alert')).toHaveText(`Seat ${seat} is taken. Choose another one.`);
+  await expect(page.locator('output')).not.toHaveText(`Seat ${seat}`);
+  await page.getByRole('button', { name: /^Take seat \d+$/ }).click();
+  await expect(page.getByRole('complementary', { name: 'Your new ticket' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('no word of a title breaks, and long texts stay inside the page', async ({ page }) => {
+  test.slow();
+  const place = 'Sarvepalli Radhakrishnan Memorial Auditorium, Technology Tower, 3rd floor';
+  await logIn(page, 'admin');
+  for (const [title, where] of [['Interdisciplinary Telecommunications Symposium', place], ['A'.repeat(80), 'W'.repeat(80)]]) {
+    await page.getByRole('button', { name: 'Add event' }).click();
+    await page.getByLabel('Title').fill(title);
+    await page.getByLabel('Place').fill(where);
+    await page.getByRole('button', { name: /^Date/ }).click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Save event' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  const { width } = page.viewportSize();
+  const sizes = width > 700 ? [[2560, 1300], [1920, 935], [1366, 768], [1000, 700]] : [[768, 1024], [390, 844], [360, 740]];
+  for (const [w, h] of sizes) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const path of ['/events/7', '/events/12', '/events/13', '/manage/12', '/manage']) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const broken = () =>
+        page.evaluate(() => {
+          const problems = [];
+          for (const el of document.querySelectorAll('main :is(h1, h1 span, p:not(.wide-title), .venue)')) {
+            const box = el.getBoundingClientRect();
+            if (box.width && (box.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1)) problems.push(`too wide: ${el.textContent}`);
+            if (el.matches('.venue') && el.textContent.includes(' ') && el.scrollHeight > el.clientHeight + 1) problems.push(`cut: ${el.textContent}`);
+          }
+          const walker = document.createTreeWalker(document.querySelector('h1'), NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const { 0: word, index } of node.data.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(node, index);
+              range.setEnd(node, index + word.length);
+              if (word.length < 80 && new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) problems.push(`broken: ${word}`);
+            }
+          }
+          return problems;
+        });
+      await expect.poll(broken, { message: `${path} at ${w} x ${h}` }).toEqual([]);
+    }
+  }
+});
+
+test('on a phone the view from a seat and the way back are in sight', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/events/9');
+  await page.getByRole('button', { name: /Look from seat/ }).click();
+  await expect(page.locator('.hall canvas')).toBeInViewport({ ratio: 0.95 });
+  const back = page.getByRole('button', { name: 'Back to the whole hall' });
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await back.click();
+  await expect(page.getByRole('button', { name: /Look from seat/ })).toBeVisible();
+});
+
+test('a full or closed event leads to the events with free seats', async ({ page }) => {
+  for (const [id, title] of [['6', 'Robotics'], ['7', 'Photography']]) {
+    await page.goto(`/events/${id}`);
+    await page.getByRole('link', { name: 'See events with free seats' }).click();
+    await expect(page.getByRole('heading', { name: 'Programme' })).toBeInViewport();
+    await expect(poster(page, 'Hackathon')).toHaveCount(1);
+    await expect(poster(page, title)).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Only with free seats' }).click();
+  await expect(poster(page, 'Photography')).toHaveCount(1);
+});
+
+test('empty forms get an answer of the site, not of the browser', async ({ page }) => {
+  await page.goto('/login');
+  const submit = page.getByRole('button', { name: 'Log in', exact: true });
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText('Type your email.');
+  await page.getByLabel('Email').fill('admin');
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText('Type your password.');
+  await logIn(page, 'admin');
+  await page.getByRole('button', { name: 'Add event' }).click();
+  const save = page.getByRole('button', { name: 'Save event' });
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText('Give the event a title.');
+  await page.getByLabel('Title').fill('Chess Night');
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText('Say where the event takes place.');
+  await page.getByLabel('Place').fill('Library');
+  await seats(page).fill('');
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText('Choose a date and a time.');
+  await page.goto('/manage/5');
+  await page.getByRole('button', { name: 'Check in', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Type the code of a ticket.');
 });
 
 test('a click on a chair chooses the seat', async ({ page, isMobile }) => {

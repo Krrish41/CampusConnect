@@ -21,9 +21,9 @@ The picture on each ticket is the seating plan of that event. Every dot is one s
 
 For students:
 
-- Search the coming events, and open a poster to see its hall
-- Choose a free seat by clicking a chair or with the arrows, and look at the stage from there
-- Taking the seat prints the ticket. It turns over to a large QR code, has a six-character code to copy, and can be cancelled until the event starts
+- Search the coming events or show only those with free seats, and open a poster to see its hall
+- Choose a free seat in the hall or with the arrows, and look at the stage from there
+- Taking the seat prints the ticket. If you are not logged in yet, you get the seat right after the login. It turns over to a large QR code, has a six-character code to copy, and can be cancelled until the event starts
 - On the day of the event, drag the ticket to the reader at the door, or press the button. The reader keeps the stub, the door opens, and you walk to your seat
 - A certificate for past events, to print or save as PDF, if the student was checked in
 
@@ -59,7 +59,7 @@ Open http://localhost:5173/.
 
 [rules.js](src/rules.js) holds what students and admins may do, as plain functions that take the data and return new data or refuse with a message. It knows nothing about React or the browser, so the tests call it directly. [store.js](src/store.js) keeps the result in `localStorage`, and [sample-data.js](src/sample-data.js) makes the students, events and tickets.
 
-[ticket-art.js](src/ticket-art.js) calculates where each seat is. The tickets draw the result as dots, and [hall.js](src/hall/hall.js) builds the room from it in WebGL 2, without a 3D library. On a ticket, events with more than 400 seats get 400 dots with the same share of taken ones. [fit-title.js](src/fit-title.js) picks the size and width of the letters that make a title fill its ticket.
+[ticket-art.js](src/ticket-art.js) calculates where each seat is. The tickets draw the result as dots, and [hall.js](src/hall/hall.js) builds the room from it in WebGL 2, without a 3D library. On a ticket, events with more than 400 seats get 400 dots with the same share of taken ones. [fit-title.js](src/fit-title.js) picks the size and width of the letters that make a title fill its ticket, and measures the longest word of a page title, so that the letters get smaller before a word breaks.
 
 The things on the posters are rendered in Blender, each from 15 sides. [render-posters.py](scripts/render-posters.py) builds and renders them.
 

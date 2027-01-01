@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { PageTitle } from '../components.jsx';
 import Hall from '../hall/Hall.jsx';
 import { useWideScreen } from '../hall/useWideScreen.js';
 import { findEvent, formatDay, freeSeats, hasStarted, register, ticketFor, ticketsOf } from '../rules.js';
@@ -7,6 +8,7 @@ import { DEMO_LOGINS } from '../sample-data.js';
 import { change, useStore } from '../store.js';
 import { goodSeat, stockOf } from '../ticket-art.js';
 import TicketPrinter from '../TicketPrinter.jsx';
+import { wantsStillness } from '../useShine.js';
 import { useTitle } from '../useTitle.js';
 import NotFound from './NotFound.jsx';
 
@@ -17,6 +19,7 @@ export default function EventPage() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { state, pathname, search } = useLocation();
   const [error, setError] = useState('');
   const [isSitting, setSitting] = useState(false);
   const [isPrinted, setPrinted] = useState(false);
@@ -27,10 +30,26 @@ export default function EventPage() {
   const tickets = useMemo(() => ticketsOf(data, id), [data, id]);
   const free = useMemo(() => (event ? freeSeats(event, tickets) : []), [event, tickets]);
   const shift = useMemo(() => (isWide ? [0.3, 0] : [0, 0]), [isWide]);
+  const studentId = DEMO_LOGINS[role]?.studentId;
   useTitle(event?.title);
 
+  const take = (wanted) => {
+    try {
+      change((old, at) => register(old, id, studentId, wanted, at));
+      setError('');
+      setPrinted(true);
+    } catch (problem) {
+      setError(problem.message);
+    }
+  };
+  // Whoever logged in to take a seat gets it now. The wish is removed first, so that a reload doesn’t repeat it.
+  useEffect(() => {
+    if (!state?.take || !studentId) return;
+    navigate(pathname + search, { replace: true, preventScrollReset: true });
+    take(state.take);
+  }, []);
+
   if (!event) return <NotFound />;
-  const studentId = DEMO_LOGINS[role]?.studentId;
   const own = studentId && ticketFor(data, id, studentId);
   const isOver = hasStarted(event, new Date());
   const canBook = !own && !isOver && event.open && free.length > 0 && role !== 'admin';
@@ -44,17 +63,13 @@ export default function EventPage() {
   };
   const step = (by) => choose(free[(free.indexOf(seat) + by + free.length) % free.length]);
   const book = () => {
-    if (!role) {
-      navigate('/login', { state: { from: `/events/${id}?seat=${seat}`, needs: 'student' }, viewTransition: true });
-      return;
-    }
-    try {
-      change((old, at) => register(old, id, studentId, seat, at));
-      setError('');
-      setPrinted(true);
-    } catch (problem) {
-      setError(problem.message);
-    }
+    if (role) take(seat);
+    else navigate('/login', { state: { from: `/events/${id}?seat=${seat}`, needs: 'student', take: seat }, viewTransition: true });
+  };
+  const look = () => {
+    setSitting(!isSitting);
+    // On a narrow screen the hall stands above the text, out of sight from the button.
+    if (!isWide) scrollTo({ top: 0, behavior: wantsStillness() ? 'auto' : 'smooth' });
   };
   const label = (n) => (n === own?.seat ? 'Your seat' : free.includes(n) ? `Seat ${n}` : `Seat ${n} is taken`);
   const seats = () => {
@@ -79,7 +94,7 @@ export default function EventPage() {
         <Link to="/" viewTransition>
           All events
         </Link>
-        <h1 className="title">{event.title}</h1>
+        <PageTitle>{event.title}</PageTitle>
         <p className="lead">
           {formatDay(event.date)}, {event.time}
           <br />
@@ -100,7 +115,7 @@ export default function EventPage() {
                 <span className="arrow" />
               </button>
             </div>
-            <p>Click a free chair in the hall, or use the arrows.</p>
+            <p>Pick a free chair in the hall, or use the arrows.</p>
           </div>
         )}
         {error && (
@@ -124,8 +139,13 @@ export default function EventPage() {
               Open the guest list
             </Link>
           )}
+          {!own && !canBook && role !== 'admin' && (
+            <Link className="button" to="/?seats=free#programme" viewTransition>
+              See events with free seats
+            </Link>
+          )}
           {seat && (
-            <button type="button" className="button quiet" onClick={() => setSitting(!isSitting)}>
+            <button type="button" className={isSitting ? 'button quiet in-hall' : 'button quiet'} onClick={look}>
               {isSitting ? 'Back to the whole hall' : `Look from seat ${seat}`}
             </button>
           )}

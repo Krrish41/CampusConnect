@@ -24,6 +24,10 @@ export function freeSeats(event, tickets) {
   return Array.from({ length: event.capacity }, (_, i) => i + 1).filter((seat) => !taken.has(seat));
 }
 
+// Whether a student can still take a seat.
+export const hasFreeSeats = (data, event, now) =>
+  event.open && !hasStarted(event, now) && ticketsOf(data, event.id).length < event.capacity;
+
 export const byStart = (a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
 
 // No 0, O, 1, I or L, because people read these codes from a phone and type them.
@@ -109,8 +113,8 @@ export function setOpen(data, id, open, now) {
 }
 
 export function checkIn(data, eventId, typedCode, now) {
-  const code = typedCode.trim().toUpperCase();
-  const ticket = data.tickets.find((t) => t.code === code) ?? refuse(`There is no ticket with the code ${code || '(empty)'}.`);
+  const code = typedCode.trim().toUpperCase() || refuse('Type the code of a ticket.');
+  const ticket = data.tickets.find((t) => t.code === code) ?? refuse(`There is no ticket with the code ${code}.`);
   const event = findEvent(data, eventId) ?? refuse('This event no longer exists.');
   if (ticket.eventId !== eventId) refuse(`This ticket is for ${findEvent(data, ticket.eventId).title}.`);
   if (dateOf(now) < event.date) refuse(`Check-in opens on ${formatDay(event.date)}.`);

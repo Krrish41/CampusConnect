@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fitTitle, useTitleFont } from './fit-title.js';
+import { fitTitle, longestWord, useTitleFont } from './fit-title.js';
 import { qrPath } from './qr.js';
 import { PLAN_BOX, seatPlan, stockOf } from './ticket-art.js';
 
@@ -39,6 +39,15 @@ export const dayParts = (date) => {
   return { day: day.getDate(), month: month.format(day), weekday: weekday.format(day) };
 };
 
+// A long place gets smaller letters. `room`: how many of them fit at full size. `lines`: what is longer is cut.
+export function Venue({ name, room, lines }) {
+  return (
+    <span className="venue" style={{ '--size': Math.min(1, Math.sqrt(room / name.length)).toFixed(2), WebkitLineClamp: lines }}>
+      {name}
+    </span>
+  );
+}
+
 export function WideTitle({ as: Tag = 'p', children }) {
   useTitleFont();
   return (
@@ -67,8 +76,7 @@ export function Ticket({ event, tickets, titleAs, name, ticket, isTorn }) {
                 <br />
               </>
             )}
-            {event.venue}
-            <br />
+            <Venue name={event.venue} {...(ticket ? { room: 24, lines: 4 } : { room: 40, lines: 5 })} />
             {date.weekday}, {event.time}
             {ticket && (
               <>
@@ -96,15 +104,17 @@ export function Ticket({ event, tickets, titleAs, name, ticket, isTorn }) {
 }
 
 function TicketBack({ event, ticket }) {
+  useTitleFont();
   return (
     <div className={`ticket ticket-back stock-${stockOf(event)}`}>
       <QrCode code={ticket.code} label={`QR code with the ticket code ${ticket.code}`} />
       <div>
-        <p className="back-code">{ticket.code}</p>
+        <p className="back-code" style={{ '--longest': longestWord(ticket.code) }}>
+          {ticket.code}
+        </p>
         <p>
           Seat {ticket.seat}
-          <br />
-          {event.venue}
+          <Venue name={event.venue} room={36} lines={5} />
         </p>
         <p className="back-note">One person, one seat. The reader at the door keeps the stub.</p>
       </div>

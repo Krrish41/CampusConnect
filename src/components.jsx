@@ -1,7 +1,18 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { longestWord, useTitleFont } from './fit-title.js';
 import { DEMO_LOGINS } from './sample-data.js';
 import { logOut, resetData, useStore } from './store.js';
+
+// The title of an event as the heading of a page. Its letters get smaller before a word breaks.
+export function PageTitle({ className = 'title', children }) {
+  useTitleFont();
+  return (
+    <h1 className={`${className} fitted`}>
+      <span style={{ '--longest': longestWord(children) }}>{children}</span>
+    </h1>
+  );
+}
 
 // A click beside it closes a dialog, but not one with a form, because the text in it would be lost.
 export function Dialog({ title, className, hasForm, onClose, children }) {

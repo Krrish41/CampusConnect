@@ -14,7 +14,7 @@ import { useTitle } from '../useTitle.js';
 const NEW = { title: '', about: '', venue: '', time: '18:00', capacity: '40', picture: 'megaphone' };
 
 // The form beside the poster that it makes.
-function EventDialog({ event, id, date, onClose }) {
+function EventDialog({ event, id, date, onSaved, onClose }) {
   const today = dateOf(new Date());
   const [form, setForm] = useState({ ...NEW, date, ...event, capacity: String(event?.capacity ?? NEW.capacity) });
   const [error, setError] = useState('');
@@ -24,7 +24,7 @@ function EventDialog({ event, id, date, onClose }) {
     e.preventDefault();
     try {
       change((old, at) => saveEvent(old, event?.id, form, at));
-      onClose();
+      onSaved();
     } catch (problem) {
       setError(problem.message);
     }
@@ -33,7 +33,7 @@ function EventDialog({ event, id, date, onClose }) {
 
   return (
     <Dialog title={event ? 'Edit event' : 'New event'} className="event-dialog" hasForm onClose={onClose}>
-      <form onSubmit={save}>
+      <form noValidate onSubmit={save}>
         <div className="poster-place" aria-hidden="true">
           <div className={`poster stock-${stockOf({ id })}`}>
             <PosterFace
@@ -88,14 +88,16 @@ function EventDialog({ event, id, date, onClose }) {
   );
 }
 
-function ManagedEvent({ event, tickets, isPast, onEdit, onDelete }) {
+// `news`: what was just saved.
+function ManagedEvent({ event, tickets, isPast, news, onEdit, onDelete }) {
   const present = tickets.filter((t) => t.present).length;
   const [part, whole] = isPast ? [present, tickets.length] : [tickets.length, event.capacity];
   return (
-    <li id={`event-${event.id}`} className={`managed stock-${stockOf(event)}`}>
+    <li id={`event-${event.id}`} className={`managed stock-${stockOf(event)}${news ? ' just-saved' : ''}`}>
       <div className="ticket-width">
         <Ticket event={event} tickets={tickets} titleAs="h3" isTorn={isPast} />
       </div>
+      {news && <p className="done">{news}</p>}
       <div className="meter" aria-hidden="true">
         <i style={{ scale: `${whole ? part / whole : 0} 1` }} />
       </div>
@@ -154,7 +156,8 @@ function NextDoor({ event, tickets, today }) {
 export default function Manage() {
   const { data } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [open, setOpenDialog] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [saved, setSaved] = useState(null);
   const scope = useRef(null);
   useShine(scope);
   const now = new Date();
@@ -165,24 +168,34 @@ export default function Manage() {
   const events = data.events.filter((e) => hasStarted(e, now) === showPast).sort(byStart);
   if (showPast) events.reverse();
   const next = data.events.filter((e) => e.date >= today).sort(byStart)[0];
-  const close = () => setOpenDialog(null);
+  const openDialog = (next) => {
+    setSaved(null);
+    setDialog(next);
+  };
+  const close = () => setDialog(null);
   const onDay = (date) => data.events.filter((e) => e.date === date).sort(byStart);
 
-  // A day with an event leads to its ticket, a free day to a new event.
-  const pickDay = (date) => {
-    const [event] = onDay(date);
-    if (!event) {
-      setOpenDialog({ kind: 'edit', date });
-      return;
-    }
-    setSearchParams(hasStarted(event, now) ? { show: 'past' } : {}, { replace: true, preventScrollReset: true });
+  const showTicket = (id, isPast) => {
+    setSearchParams(isPast ? { show: 'past' } : {}, { replace: true, preventScrollReset: true });
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        const place = document.getElementById(`event-${event.id}`);
+        const place = document.getElementById(`event-${id}`);
         place?.scrollIntoView({ block: 'center', behavior: wantsStillness() ? 'auto' : 'smooth' });
         place?.querySelector('a').focus({ preventScroll: true });
       })
     );
+  };
+  // A day with an event leads to its ticket, a free day to a new event.
+  const pickDay = (date) => {
+    const [event] = onDay(date);
+    if (event) showTicket(event.id, hasStarted(event, now));
+    else openDialog({ kind: 'edit', date });
+  };
+  const editedId = dialog?.event?.id ?? nextEventId(data);
+  const finish = () => {
+    close();
+    setSaved({ id: editedId, text: dialog.event ? 'Your changes are saved.' : 'Saved. Students can take their seats now.' });
+    showTicket(editedId, false);
   };
   const dayOf = (date) => {
     const list = onDay(date);
@@ -202,7 +215,7 @@ export default function Manage() {
     <div className="page" ref={scope}>
       <div className="page-head">
         <h1 className="title">Manage events</h1>
-        <button type="button" className="button" onClick={() => setOpenDialog({ kind: 'edit' })}>
+        <button type="button" className="button" onClick={() => openDialog({ kind: 'edit' })}>
           Add event
         </button>
       </div>
@@ -226,19 +239,23 @@ export default function Manage() {
             event={event}
             tickets={ticketsOf(data, event.id)}
             isPast={showPast}
-            onEdit={() => setOpenDialog({ kind: 'edit', event })}
-            onDelete={() => setOpenDialog({ kind: 'delete', event })}
+            news={saved?.id === event.id ? saved.text : ''}
+            onEdit={() => openDialog({ kind: 'edit', event })}
+            onDelete={() => openDialog({ kind: 'delete', event })}
           />
         ))}
       </ul>
-      {open?.kind === 'edit' && <EventDialog event={open.event} id={open.event?.id ?? nextEventId(data)} date={open.date ?? ''} onClose={close} />}
-      {open?.kind === 'delete' && (
+      <p role="status" className="hidden">
+        {saved?.text}
+      </p>
+      {dialog?.kind === 'edit' && <EventDialog event={dialog.event} id={editedId} date={dialog.date ?? ''} onSaved={finish} onClose={close} />}
+      {dialog?.kind === 'delete' && (
         <ConfirmDialog
-          title={`Delete ${open.event.title}?`}
-          text={`${lostTickets(ticketsOf(data, open.event.id).length)} This can’t be undone.`}
+          title={`Delete ${dialog.event.title}?`}
+          text={`${lostTickets(ticketsOf(data, dialog.event.id).length)} This can’t be undone.`}
           action="Delete event"
           keep="Keep event"
-          onConfirm={() => change((old, at) => deleteEvent(old, open.event.id, at))}
+          onConfirm={() => change((old, at) => deleteEvent(old, dialog.event.id, at))}
           onClose={close}
         />
       )}

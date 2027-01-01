@@ -68,6 +68,7 @@ dialog {
 
 body {
   margin: 0;
+  overflow-wrap: break-word; /* only a word that is longer than its line */
 }
 
 #root {
@@ -87,7 +88,6 @@ h3 {
   line-height: 1.2;
   font-weight: 750;
   text-wrap: balance;
-  overflow-wrap: anywhere;
 }
 
 h2,
@@ -104,6 +104,17 @@ h3 {
 
 .title.small {
   font-size: var(--size-row);
+}
+
+/* If the longest word is wider than the heading, all letters get smaller. `--longest` is its width in em. */
+.title.fitted {
+  width: 100%;
+  container-type: inline-size;
+}
+
+.fitted span {
+  display: block;
+  font-size: max(22px, min(1em, 99cqi / var(--longest)));
 }
 
 p,
@@ -614,8 +625,24 @@ main:has(.hall-page + .page) + .site-footer {
   gap: 16px 32px;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  gap: 12px;
+  align-items: end;
+}
+
+.filters .button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--text);
+  border-color: var(--text);
+}
+
 .search {
-  width: min(100%, 360px);
+  width: 360px;
+  max-width: 100%;
 }
 
 /* The ticket. All its sizes are in em, and one em is the width of the ticket divided by --units. */
@@ -717,7 +744,18 @@ main:has(.hall-page + .page) + .site-footer {
   gap: 1em;
 }
 
+/* A long place gets smaller letters and a few lines. The numbers come from Ticket.jsx. */
+.venue {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: calc(var(--size) * 1em);
+  -webkit-box-orient: vertical;
+}
+
 .ticket-foot p {
+  flex: 1;
+  min-width: 0;
   font-size: 1.55em;
   font-weight: 600;
 }
@@ -985,17 +1023,18 @@ main:has(.hall-page + .page) + .site-footer {
   gap: 1em;
 }
 
-.poster-foot p {
-  white-space: nowrap;
-}
-
 .poster-foot p:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   font-size: max(1.5em, 15px);
   font-weight: 600;
   text-align: right;
 }
 
 .poster-day {
+  flex: none;
+  white-space: nowrap;
   font: 900 8.4em/0.78 'Anybody Variable', sans-serif;
   font-variation-settings: 'wdth' 70;
   letter-spacing: -0.03em;
@@ -1106,6 +1145,7 @@ main:has(.hall-page + .page) + .site-footer {
   position: relative;
   display: grid;
   gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   justify-items: start;
   width: min(100%, calc(var(--gutter) + 500px));
@@ -1115,6 +1155,15 @@ main:has(.hall-page + .page) + .site-footer {
 
 .hall-text > * {
   max-width: 460px;
+}
+
+/* A text without any space breaks somewhere instead of widening its column. */
+.hall-text > p,
+.door-text > p,
+.next-step p,
+.next-door > *,
+.certificate > * {
+  overflow-wrap: anywhere;
 }
 
 .hall-text :is(a, button, input, label, video, .error) {
@@ -1127,7 +1176,13 @@ main:has(.hall-page + .page) + .site-footer {
 }
 
 .hall-text .title {
-  font-size: clamp(38px, 4.3vw, 72px);
+  font-size: clamp(38px, 4.3vw, 68px);
+}
+
+@media (min-width: 1500px) {
+  .hall-text .title {
+    max-width: 500px;
+  }
 }
 
 .hall-text .big {
@@ -1287,12 +1342,13 @@ main:has(.hall-page + .page) + .site-footer {
 }
 
 .ticket-back .back-code {
-  font: 900 4.6em/1.1 'Anybody Variable', sans-serif;
-  letter-spacing: 0.02em;
+  font: 900 min(4.6em, 18em / var(--longest)) / 1.1 'Anybody Variable', sans-serif;
+  font-variation-settings: 'wdth' 88;
 }
 
 .ticket-back .back-note {
   padding-top: 1em;
+  text-wrap: balance;
   font-size: 1.4em;
   font-weight: 500;
 }
@@ -1430,7 +1486,7 @@ main:has(.hall-page + .page) + .site-footer {
   font: 850 clamp(20px, 2.1vw, 40px) / 1 'Anybody Variable', sans-serif;
   color: var(--stock);
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 /* A round window in each leaf, through which one sees the hall */
@@ -1603,6 +1659,7 @@ main:has(.hall-page + .page) + .site-footer {
 .door-text {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   justify-items: start;
   width: min(100%, calc(var(--gutter) + 430px));
@@ -1796,6 +1853,7 @@ main:has(.hall-page + .page) + .site-footer {
 
 .next-door {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   justify-items: start;
 }
@@ -1832,6 +1890,7 @@ main:has(.hall-page + .page) + .site-footer {
 
 .managed {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   align-content: start;
 }
@@ -1869,6 +1928,35 @@ main:has(.hall-page + .page) + .site-footer {
 
 .managed-actions a {
   padding: 10px 0;
+}
+
+/* A saved event: its ticket is put down, and a light runs over it once. */
+.just-saved .ticket {
+  overflow: hidden;
+  border-radius: 1em;
+  animation: put-down 0.9s 0.4s var(--settle) both;
+}
+
+.just-saved .ticket::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 75%) 50%, transparent 62%);
+  transform: translateX(-100%);
+  animation: pass-over 1.3s 1s ease-in-out;
+}
+
+@keyframes put-down {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) rotate(-3deg);
+  }
+}
+
+@keyframes pass-over {
+  to {
+    transform: translateX(100%);
+  }
 }
 
 /* Guest list */
@@ -2162,6 +2250,14 @@ dialog[open] {
     padding: 24px var(--gutter) 40px;
   }
 
+  /* The way back stands in the picture of the hall, because the text below may be out of sight. */
+  .hall-text .button.in-hall {
+    position: absolute;
+    top: -64px;
+    left: var(--gutter);
+    background: var(--board-deep);
+  }
+
   .hall-text > * {
     max-width: 460px;
   }
@@ -2330,11 +2426,15 @@ dialog[open] {
   }
 
   .doorway {
-    top: 51%;
+    top: 53%;
+  }
+
+  .door-sign {
+    bottom: calc(100% + 12px);
   }
 
   .reader {
-    top: 57%;
+    top: 58%;
   }
 
   .door-text {
@@ -2344,7 +2444,7 @@ dialog[open] {
   }
 
   .door-text .title {
-    font-size: 26px;
+    font-size: 24px;
   }
 
   /* Fewer and larger units, so that the text stays readable. */
@@ -2391,7 +2491,7 @@ dialog[open] {
   }
 
   .ticket-back .back-code {
-    font-size: 3.2em;
+    font-size: min(3.4em, 13.4em / var(--longest));
   }
 
   .ticket-back .back-note {
