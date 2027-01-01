@@ -1,6 +1,7 @@
 :root {
   --board: #12332c;
   --board-deep: #0b221d;
+  --floor: #0e2b25;
   --ink: #14211d;
   --page: var(--board);
   --surface: #1b463c;
@@ -520,6 +521,7 @@ input[type='search']::-webkit-search-cancel-button {
 .site-header a,
 .site-header .link {
   color: inherit;
+  text-decoration: none;
 }
 
 /* On the large scenes the picture runs on behind the header. */
@@ -558,16 +560,20 @@ input[type='search']::-webkit-search-cancel-button {
 .site-header nav a,
 .site-header p a {
   padding: 10px 0;
-  text-decoration: none;
 }
 
-.site-header nav a:hover,
-.site-header nav a.active,
-.site-header p a:hover,
-.site-header p a.active {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 7px;
+/* The page that is open is brighter and bolder than the others. */
+.site-header :is(nav a, p a, p .link) {
+  color: var(--muted);
+}
+
+.site-header :is(nav a, p a, p .link):hover {
+  color: var(--text);
+}
+
+.site-header :is(nav a, p a).active {
+  color: var(--text);
+  font-weight: 700;
 }
 
 .site-header p {
@@ -580,13 +586,12 @@ input[type='search']::-webkit-search-cancel-button {
 .site-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 4px 24px;
   align-items: center;
   justify-content: space-between;
   padding: 10px var(--gutter);
   margin-top: 88px;
   color: var(--muted);
-  border-top: 1px solid var(--line);
   font-size: var(--size-small);
 }
 
@@ -602,8 +607,58 @@ main:has(.hall-page + .page) + .site-footer {
   padding: 11px 0;
 }
 
-.site-footer :is(a, .link) {
+/* The floor in front of the door, or the hall behind it, goes on under the last line. */
+main:has(.door-page) + .site-footer {
+  background: var(--floor);
+}
+
+main:has(.door-page.inside) + .site-footer {
+  background: var(--board-deep);
+}
+
+/* Where a scene fills the screen, the last line stands in it. */
+@media (min-width: 1000px) {
+  main:has(.door-page, .hall-page:last-child) + .site-footer {
+    position: relative;
+    z-index: 1;
+    grid-area: 1 / 1;
+    align-self: end;
+    background: none;
+    pointer-events: none;
+  }
+
+  /* The hall gets dark towards the last line, because guests may sit right there. */
+  main:has(.hall-page:last-child, .door-page:is(.open, .inside)) + .site-footer {
+    padding-top: 74px;
+    background: linear-gradient(transparent, var(--board-deep) 62%);
+  }
+
+  .site-footer > :is(div, dialog) {
+    pointer-events: auto;
+  }
+
+  .hall-page:last-child .hall-text {
+    padding-bottom: 88px;
+  }
+}
+
+.site-footer > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.site-footer :is(a, div > .link) {
   color: inherit;
+  text-decoration: none;
+}
+
+.site-footer :is(a, div > .link):hover {
+  color: var(--text);
+}
+
+.site-footer :is(a, div > .link):focus-visible {
+  outline-offset: 0;
 }
 
 .page {
@@ -1475,7 +1530,7 @@ main:has(.hall-page + .page) + .site-footer {
   inset: auto 0 0;
   height: 8%;
   content: '';
-  background: #0e2b25;
+  background: var(--floor);
 }
 
 .door-sign {
@@ -1624,7 +1679,7 @@ main:has(.hall-page + .page) + .site-footer {
 .carried {
   --ticket-width: clamp(300px, 25vw, 480px);
   position: absolute;
-  bottom: 7%;
+  bottom: calc(65px + 3%); /* above the last line */
   left: var(--gutter);
   z-index: 1;
   rotate: -5deg;

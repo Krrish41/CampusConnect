@@ -107,13 +107,13 @@ export function Footer() {
   const [asking, setAsking] = useState(false);
   return (
     <footer className="site-footer">
-      <p>
-        A prototype with made-up students and events. What you change stays in this browser.{' '}
+      <p>A prototype with made-up students and events. What you change stays in this browser.</p>
+      <div>
         <button type="button" className="link" onClick={() => setAsking(true)}>
           Reset sample data
         </button>
-      </p>
-      <a href="https://github.com/Krrish41/CampusConnect">Source code</a>
+        <a href="https://github.com/Krrish41/CampusConnect">Source code</a>
+      </div>
       {asking && (
         <ConfirmDialog
           title="Reset the sample data?"
