@@ -516,6 +516,7 @@ input[type='search']::-webkit-search-cancel-button {
   align-items: center;
   gap: 0 28px;
   padding: 12px var(--gutter);
+  view-transition-name: header;
 }
 
 .site-header a,
@@ -625,6 +626,7 @@ main:has(.door-page.inside) + .site-footer {
     align-self: end;
     background: none;
     pointer-events: none;
+    view-transition-name: footer;
   }
 
   /* The hall gets dark towards the last line, because guests may sit right there. */
@@ -1136,6 +1138,13 @@ main:has(.door-page.inside) + .site-footer {
   top: -1em;
   left: 50em;
   width: 47em;
+}
+
+/* Menu and last line stay in their place, in front of the poster that opens. */
+::view-transition-group(header),
+::view-transition-group(footer) {
+  z-index: 1;
+  animation-name: none;
 }
 
 ::view-transition-group(poster) {
