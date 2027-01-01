@@ -322,6 +322,20 @@ test('the things on the posters are drawn, also after a visit to another page', 
   await expect.poll(() => things.first().evaluate(isDrawn)).toBe(true);
 });
 
+test('until the worker is ready, every poster shows a still picture', async ({ page }) => {
+  await page.route('**/*sheet-worker*', () => {}); // never answers
+  await page.goto('/');
+  const things = page.locator('canvas.thing');
+  await things.last().scrollIntoViewIfNeeded();
+  const isShown = async (canvas) => {
+    const file = new Image();
+    file.src = getComputedStyle(canvas).backgroundImage.slice(5, -2);
+    await file.decode().catch(() => {});
+    return canvas.width === 0 && canvas.offsetWidth > 100 && file.naturalWidth > 0;
+  };
+  for (const thing of await things.all()) await expect.poll(() => thing.evaluate(isShown)).toBe(true);
+});
+
 test('with reduced motion nothing moves, and the door works with the keyboard', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');

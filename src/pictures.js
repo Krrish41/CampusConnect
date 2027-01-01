@@ -1,4 +1,4 @@
-// The things on the posters. Each file has 15 views of one thing, rendered by scripts/render-posters.py.
+// The things on the posters, rendered by scripts/render-posters.py: one file with 15 views, one with the middle view.
 const files = import.meta.glob('./posters/*.webp', { eager: true, query: '?url', import: 'default' });
 
 export const PICTURES = [
@@ -15,3 +15,4 @@ export const PICTURES = [
 ];
 
 export const pictureOf = (name) => files[`./posters/${name}.webp`];
+export const stillOf = (name) => files[`./posters/${name}-still.webp`];

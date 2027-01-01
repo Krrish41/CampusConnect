@@ -3,7 +3,8 @@
     python scripts/render-posters.py <folder for the frames> [names ...] [--samples 96] [--only-middle]
 
 Needs Python 3.13 with `bpy` and `pillow`. The frames are put together to src/posters/<name>.webp, five across and
-three down, from the left view to the right view. src/Poster.jsx shows one of them at a time.
+three down, from the left view to the right view. src/Poster.jsx shows one of them at a time. The middle view is also
+saved alone as src/posters/<name>-still.webp.
 """
 import argparse
 import math
@@ -336,6 +337,12 @@ def soft_edge():
     return ImageChops.multiply(across, across.transpose(Image.Transpose.ROTATE_90))
 
 
+def still(name):
+    with Image.open(OUT / f"{name}.webp") as sheet:
+        left, top = VIEWS // 2 % ACROSS * SIZE, VIEWS // 2 // ACROSS * SIZE
+        sheet.crop((left, top, left + SIZE, top + SIZE)).save(OUT / f"{name}-still.webp", quality=80, method=6, alpha_quality=85)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("frames", type=pathlib.Path)
@@ -359,6 +366,7 @@ def main():
                 sheet.paste(picture, (view % ACROSS * SIZE, view // ACROSS * SIZE))
         if not options.only_middle:
             sheet.save(OUT / f"{name}.webp", quality=80, method=6, alpha_quality=85)
+            still(name)
             print(name, (OUT / f"{name}.webp").stat().st_size // 1000, "KB")
 
 

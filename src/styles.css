@@ -1058,17 +1058,16 @@ main:has(.door-page.inside) + .site-footer {
   left: 50%;
   width: 34em;
   aspect-ratio: 1;
-  background-position: 50% 50%;
-  background-size: 500% 300%;
+  background: var(--still) 50% / 100%;
   transform: translateX(-50%);
   pointer-events: none;
 }
 
-.thing.near {
-  background-image: var(--sheet);
+.thing.drawn {
+  background: none;
 }
 
-.thing:is(.near, .arriving) {
+.thing.near {
   animation: arrive 0.5s var(--settle);
 }
 
