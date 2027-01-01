@@ -9,7 +9,7 @@ const LOGIN_KEY = 'campusconnect-login';
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(DATA_KEY));
-    const isComplete = Array.isArray(data?.events) && Array.isArray(data.tickets) && data.students;
+    const isComplete = Array.isArray(data?.events) && Array.isArray(data.tickets) && data.students && data.tickets.every((t) => t.seat);
     // Sample data that nobody has changed moves along with the calendar.
     if (isComplete && (data.changed || data.seededOn === dateOf(new Date()))) return data;
   } catch {

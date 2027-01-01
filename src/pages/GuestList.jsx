@@ -1,41 +1,36 @@
-import { useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import Hall from '../hall/Hall.jsx';
+import { useWideScreen } from '../hall/useWideScreen.js';
 import { checkIn, dateOf, findEvent, formatDay, setPresent, ticketsOf } from '../rules.js';
+import Scanner from '../Scanner.jsx';
 import { change, useStore } from '../store.js';
-import { Ticket } from '../Ticket.jsx';
-import { useShine } from '../useShine.js';
+import { stockOf } from '../ticket-art.js';
 import { useTitle } from '../useTitle.js';
 import NotFound from './NotFound.jsx';
 
-// The ticket of the guest at the door, whose stub has just been torn off.
-function TornTicket({ event, taken, name }) {
-  const scope = useRef(null);
-  useShine(scope);
-  return (
-    <div className="ticket-stage just-torn" ref={scope} aria-hidden="true">
-      <Ticket event={event} taken={taken} name={name} isTorn />
-    </div>
-  );
-}
-
 export default function GuestList() {
   const { data } = useStore();
-  const event = findEvent(data, useParams().id);
+  const { id } = useParams();
+  const event = findEvent(data, id);
   const [message, setMessage] = useState({});
+  const [isScanning, setScanning] = useState(false);
+  const isWide = useWideScreen();
+  const shift = useMemo(() => (isWide ? [0.3, 0] : [0, 0]), [isWide]);
+  const tickets = useMemo(() => ticketsOf(data, id), [data, id]);
   useTitle(event ? `Guest list of ${event.title}` : undefined);
 
   if (!event) return <NotFound />;
-  const guests = ticketsOf(data, event.id)
-    .map((ticket) => ({ ...ticket, name: data.students[ticket.studentId] }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const guests = tickets.map((ticket) => ({ ...ticket, name: data.students[ticket.studentId] })).sort((a, b) => a.name.localeCompare(b.name));
   const present = guests.filter((g) => g.present).length;
   const isOpen = dateOf(new Date()) >= event.date;
+  const guestOn = (seat) => guests.find((g) => g.seat === seat);
 
   const checkInWith = (code) => {
     try {
-      change((old, at) => checkIn(old, event.id, code, at));
+      change((old, at) => checkIn(old, id, code, at));
       const guest = guests.find((g) => g.code === code.trim().toUpperCase());
-      setMessage({ text: `${guest.name} is checked in.`, guest });
+      setMessage({ text: `${guest.name} is checked in. Seat ${guest.seat}.`, seat: guest.seat });
       return true;
     } catch (e) {
       setMessage({ text: e.message, failed: true });
@@ -48,48 +43,72 @@ export default function GuestList() {
     if (checkInWith(new FormData(form).get('code'))) form.reset();
     form.elements.code.focus();
   };
+  const label = (seat) => {
+    const guest = guestOn(seat);
+    return guest ? `${guest.name}, seat ${seat}${guest.present ? '' : ', not here yet'}` : `Seat ${seat} is free`;
+  };
 
   return (
-    <div className="page">
-      <Link to="/manage">All events</Link>
-      <h1 className="title">{event.title}</h1>
-      <p>
-        {formatDay(event.date)}, {event.time}, <span className="place">{event.venue}</span>
-      </p>
-      <p>
-        <strong className="big">
-          {present} of {guests.length}
-        </strong>{' '}
-        registered students are checked in
-      </p>
-      {isOpen ? (
-        <form className="check-in" onSubmit={submit}>
-          <label>
-            Ticket code
-            <input name="code" required maxLength={12} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-          </label>
-          <button className="button">Check in</button>
-        </form>
-      ) : (
-        <p>Check-in opens on {formatDay(event.date)}.</p>
-      )}
-      <p role="status" className={message.failed ? 'error' : 'done'}>
-        {message.text}
-      </p>
-      {message.guest && <TornTicket key={message.guest.code} event={event} taken={guests.length} name={message.guest.name} />}
+    <>
+      <section className={`hall-page stock-${stockOf(event)}`}>
+        <Hall event={event} tickets={tickets} own={message.seat} shift={shift} showArrivals label={label} />
+        <div className="hall-text">
+          <Link to="/manage" viewTransition>
+            All events
+          </Link>
+          <h1 className="title">{event.title}</h1>
+          <p className="lead">
+            {formatDay(event.date)}, {event.time}
+            <br />
+            {event.venue}
+          </p>
+          <p>
+            <strong className="big">
+              {present} of {guests.length}
+            </strong>{' '}
+            guests are in the hall. Gold seats wait for their guest.
+          </p>
+          {isOpen ? (
+            <>
+              <form className="check-in" onSubmit={submit}>
+                <label>
+                  Ticket code
+                  <input name="code" required maxLength={12} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+                </label>
+                <button className="button">Check in</button>
+              </form>
+              {isScanning ? (
+                <Scanner onCode={checkInWith} onClose={() => setScanning(false)} />
+              ) : (
+                <button type="button" className="button quiet" onClick={() => setScanning(true)}>
+                  Scan with the camera
+                </button>
+              )}
+            </>
+          ) : (
+            <p>Check-in opens on {formatDay(event.date)}.</p>
+          )}
+          <p role="status" className={message.failed ? 'error' : 'done'}>
+            {message.text}
+          </p>
+        </div>
+      </section>
 
-      {guests.length === 0 && <p>Nobody has registered yet.</p>}
-      <ul className="rows">
-        {guests.map(({ code, name, present: isPresent }) => (
-          <li key={code}>
-            <div>
-              <strong>{name}</strong>
-              <br />
-              <code>{code}</code>
-            </div>
-            {isPresent && (
-              <span>
-                <span className="done">Checked in</span>{' '}
+      <section className="page">
+        <h2 className="title small">Guests</h2>
+        {guests.length === 0 && <p>Nobody has registered yet.</p>}
+        <ul className="guests">
+          {guests.map(({ code, name, seat, present: isPresent }) => (
+            <li key={code} className={isPresent ? 'here' : undefined}>
+              <span className="guest-seat" aria-hidden="true">
+                {seat}
+              </span>
+              <div>
+                <strong>{name}</strong>
+                <br />
+                <code>{code}</code>
+              </div>
+              {isPresent ? (
                 <button
                   type="button"
                   className="link"
@@ -101,16 +120,17 @@ export default function GuestList() {
                 >
                   Undo
                 </button>
-              </span>
-            )}
-            {!isPresent && isOpen && (
-              <button type="button" className="link" onClick={() => checkInWith(code)} aria-label={`Check in ${name}`}>
-                Check in
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+              ) : (
+                isOpen && (
+                  <button type="button" className="link" onClick={() => checkInWith(code)} aria-label={`Check in ${name}`}>
+                    Check in
+                  </button>
+                )
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }

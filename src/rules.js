@@ -18,6 +18,12 @@ export const ticketFor = (data, eventId, studentId) =>
   data.tickets.find((t) => t.eventId === eventId && t.studentId === studentId);
 export const findEvent = (data, id) => data.events.find((e) => e.id === id);
 
+// The seats of an event have the numbers 1 to `capacity`, from the front row to the back.
+export function freeSeats(event, tickets) {
+  const taken = new Set(tickets.map((t) => t.seat));
+  return Array.from({ length: event.capacity }, (_, i) => i + 1).filter((seat) => !taken.has(seat));
+}
+
 export const byStart = (a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
 
 // No 0, O, 1, I or L, because people read these codes from a phone and type them.
@@ -36,12 +42,15 @@ const upcomingEvent = (data, eventId, now, message) => {
   return event;
 };
 
-export function register(data, eventId, studentId, now) {
+// Without a seat number the student gets the free seat that is nearest to the front.
+export function register(data, eventId, studentId, seat, now) {
   const event = upcomingEvent(data, eventId, now, 'This event has already started.');
   if (ticketFor(data, eventId, studentId)) refuse('You are already registered for this event.');
   if (!event.open) refuse('Registration for this event is closed.');
-  if (ticketsOf(data, eventId).length >= event.capacity) refuse('All seats of this event are taken.');
-  return { ...data, tickets: [...data.tickets, { code: newCode(data), eventId, studentId, present: false }] };
+  const free = freeSeats(event, ticketsOf(data, eventId));
+  if (free.length === 0) refuse('All seats of this event are taken.');
+  if (seat && !free.includes(seat)) refuse(`Seat ${seat} is taken. Choose another one.`);
+  return { ...data, tickets: [...data.tickets, { code: newCode(data), eventId, studentId, seat: seat || free[0], present: false }] };
 }
 
 export function cancelTicket(data, code, now) {
@@ -59,20 +68,30 @@ function readForm(form, now) {
   if (hasStarted({ date, time }, now)) refuse('The event has to start in the future.');
   const capacity = Number(form.capacity);
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 5000) refuse('Seats must be a whole number from 1 to 5,000.');
-  return { title, venue, date, time, capacity };
+  return { title, venue, date, time, capacity, about: form.about?.trim() ?? '', picture: form.picture || 'megaphone' };
 }
+
+// In a smaller hall the guests of the seats that are gone move to free ones.
+function moveIntoHall(tickets, event) {
+  const own = tickets.filter((t) => t.eventId === event.id);
+  const free = freeSeats(event, own);
+  return tickets.map((t) => (t.eventId === event.id && t.seat > event.capacity ? { ...t, seat: free.shift() } : t));
+}
+
+export const nextEventId = (data) => String(Math.max(0, ...data.events.map((e) => Number(e.id))) + 1);
 
 // Without an id the form is a new event.
 export function saveEvent(data, id, form, now) {
   if (id === undefined) {
-    const next = { id: String(Math.max(0, ...data.events.map((e) => Number(e.id))) + 1), open: true, ...readForm(form, now) };
+    const next = { id: nextEventId(data), open: true, ...readForm(form, now) };
     return { ...data, events: [...data.events, next] };
   }
   const event = upcomingEvent(data, id, now, 'An event that has started can’t be changed.');
   const changes = readForm(form, now);
   const taken = ticketsOf(data, id).length;
   if (changes.capacity < taken) refuse(`${taken} students are registered, so the event needs at least ${taken} seats.`);
-  return { ...data, events: data.events.map((e) => (e === event ? { ...event, ...changes } : e)) };
+  const next = { ...event, ...changes };
+  return { ...data, events: data.events.map((e) => (e === event ? next : e)), tickets: moveIntoHall(data.tickets, next) };
 }
 
 export function deleteEvent(data, id, now) {

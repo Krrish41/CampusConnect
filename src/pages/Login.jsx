@@ -1,77 +1,93 @@
 import { useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { DEMO_LOGINS } from '../sample-data.js';
 import { logIn, useStore } from '../store.js';
+import { wantsStillness } from '../useShine.js';
 import { useTitle } from '../useTitle.js';
 
-const START = { student: '/', admin: '/manage' };
-const ROLES = [['student', 'Student', 'butter'], ['admin', 'Admin', 'sky']];
+const START = { student: '/tickets', admin: '/manage' };
+const ROLES = [
+  ['student', 'Student', 'butter', 'Choose seats, hold your tickets, go through the door.'],
+  ['admin', 'Admin', 'sky', 'Plan events, check the tickets, watch the hall fill up.'],
+];
+const TEAR = 520; // milliseconds
 
 export default function Login() {
   const { role } = useStore();
   const { state } = useLocation();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [torn, setTorn] = useState(null);
   useTitle('Log in');
 
-  if (role && (!state?.needs || state.needs === role)) return <Navigate to={state?.from ?? START[role]} replace />;
+  // To the page that asked for the login, or to the first page of the role.
+  const placeFor = (key) => (state?.from && state.needs === key ? state.from : START[key]);
+  if (role && (!state?.needs || state.needs === role)) return <Navigate to={placeFor(role)} replace />;
 
+  const enter = (mail, word) => {
+    const next = logIn(mail, word);
+    if (next) navigate(placeFor(next), { replace: true });
+    else setError('Email or password is wrong.');
+  };
   const submit = (event) => {
     event.preventDefault();
-    if (!logIn(email, password)) setError('Email or password is wrong.');
+    enter(email, password);
   };
-  const fill = (key) => {
-    setEmail(DEMO_LOGINS[key].email);
-    setPassword(DEMO_LOGINS[key].password);
-    setError('');
+  const enterAs = (key) => {
+    if (torn) return;
+    setTorn(key);
+    setTimeout(() => enter(DEMO_LOGINS[key].email, DEMO_LOGINS[key].password), wantsStillness() ? 0 : TEAR);
   };
 
   return (
     <div className="page">
-      <h1 className="title">Log in</h1>
+      <h1 className="title">Who is coming in?</h1>
       {state?.needs && <p>This page is for {state.needs === 'admin' ? 'admins' : 'students'}. Log in with that account.</p>}
-      <div className="login">
-        <form className="card" onSubmit={submit}>
-          <label>
-            Email
-            <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <button className="button">Log in</button>
-        </form>
-        <section>
-          <h2>Demo accounts</h2>
-          {ROLES.map(([key, label, stock]) => (
-            <div key={key} className={`demo-account stock-${stock}`}>
-              <p>
-                <strong>{label}</strong>
+      <div className="passes">
+        {ROLES.map(([key, label, stock, text]) => (
+          <button
+            key={key}
+            type="button"
+            className={`pass stock-${stock}${torn === key ? ' torn-off' : ''}`}
+            onClick={() => enterAs(key)}
+            aria-label={`Log in as ${label.toLowerCase()}`}
+          >
+            <span className="pass-body">
+              <span className="pass-role">{label}</span>
+              <span>
+                <strong>{DEMO_LOGINS[key].name}</strong>
                 <br />
-                <code>{DEMO_LOGINS[key].email}</code>
-                <br />
-                <code>{DEMO_LOGINS[key].password}</code>
-              </p>
-              <button type="button" className="button quiet" onClick={() => fill(key)}>
-                Fill in {label.toLowerCase()}
-              </button>
-            </div>
-          ))}
-        </section>
+                {text}
+              </span>
+            </span>
+            <span className="pass-stub">
+              <span>Log in</span>
+            </span>
+          </button>
+        ))}
       </div>
+      <form className="login-form" onSubmit={submit}>
+        <p>
+          Or type a demo login: {DEMO_LOGINS.student.email} with {DEMO_LOGINS.student.password}, {DEMO_LOGINS.admin.email} with{' '}
+          {DEMO_LOGINS.admin.password}.
+        </p>
+        <label>
+          Email
+          <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label>
+          Password
+          <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <button className="button">Log in</button>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
     </div>
   );
 }

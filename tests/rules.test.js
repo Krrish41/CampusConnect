@@ -20,23 +20,35 @@ const withEvent = (form = {}) => {
 
 test('a student gets one seat, and none once the event is full', () => {
   const { data, id } = withEvent();
-  const one = register(data, id, 's1', NOW);
-  assert.throws(() => register(one, id, 's1', NOW), /already registered/);
-  const two = register(one, id, 's2', NOW);
-  assert.throws(() => register(two, id, 's3', NOW), /seats of this event are taken/);
+  const one = register(data, id, 's1', undefined, NOW);
+  assert.throws(() => register(one, id, 's1', undefined, NOW), /already registered/);
+  const two = register(one, id, 's2', undefined, NOW);
+  assert.throws(() => register(two, id, 's3', undefined, NOW), /seats of this event are taken/);
   assert.equal(ticketsOf(cancelTicket(two, ticketFor(two, id, 's1').code, NOW), id).length, 1);
+});
+
+test('a student can choose a free seat, and a smaller hall moves the guests whose seats are gone', () => {
+  const { data, id } = withEvent({ capacity: '9' });
+  const one = register(data, id, 's1', 7, NOW);
+  assert.equal(ticketFor(one, id, 's1').seat, 7);
+  assert.throws(() => register(one, id, 's2', 7, NOW), /Seat 7 is taken/);
+  assert.throws(() => register(one, id, 's2', 10, NOW), /Seat 10 is taken/);
+  const two = register(one, id, 's2', undefined, NOW);
+  assert.equal(ticketFor(two, id, 's2').seat, 1);
+  const small = saveEvent(two, id, { ...FORM, capacity: '2' }, NOW);
+  assert.deepEqual(ticketsOf(small, id).map((t) => t.seat).sort(), [1, 2]);
 });
 
 test('nobody can register when registration is closed or the event has started', () => {
   const { data, id } = withEvent();
-  assert.throws(() => register(setOpen(data, id, false, NOW), id, 's1', NOW), /closed/);
-  assert.throws(() => register(data, id, 's1', new Date(2027, 2, 12, 18, 0)), /already started/);
-  assert.doesNotThrow(() => register(data, id, 's1', new Date(2027, 2, 12, 17, 59)));
+  assert.throws(() => register(setOpen(data, id, false, NOW), id, 's1', undefined, NOW), /closed/);
+  assert.throws(() => register(data, id, 's1', undefined, new Date(2027, 2, 12, 18, 0)), /already started/);
+  assert.doesNotThrow(() => register(data, id, 's1', undefined, new Date(2027, 2, 12, 17, 59)));
 });
 
 test('check-in takes the code of this event, on the day, once', () => {
   const start = withEvent();
-  const data = register(start.data, start.id, 's1', NOW);
+  const data = register(start.data, start.id, 's1', undefined, NOW);
   const { code } = ticketFor(data, start.id, 's1');
   const day = new Date(2027, 2, 12, 9, 0);
 
@@ -53,7 +65,7 @@ test('check-in takes the code of this event, on the day, once', () => {
 
 test('a certificate needs the check-in and the start of the event', () => {
   const start = withEvent();
-  const data = register(start.data, start.id, 's1', NOW);
+  const data = register(start.data, start.id, 's1', undefined, NOW);
   const ticket = ticketFor(data, start.id, 's1');
   const present = ticketFor(setPresent(data, ticket.code, true), start.id, 's1');
   const after = new Date(2027, 2, 12, 18, 0);
@@ -96,6 +108,8 @@ test('the sample data fits any day of the year', () => {
       const tickets = ticketsOf(data, event.id);
       assert.ok(tickets.length > 0 && tickets.length <= event.capacity, event.title);
       assert.equal(new Set(tickets.map((t) => t.studentId)).size, tickets.length, `${event.title} has a student twice`);
+      assert.equal(new Set(tickets.map((t) => t.seat)).size, tickets.length, `${event.title} has a seat twice`);
+      assert.ok(tickets.every((t) => t.seat >= 1 && t.seat <= event.capacity));
     }
   }
 });
@@ -118,11 +132,12 @@ test('a QR reader gets the ticket code back', () => {
 test('the picture on a ticket has one dot per seat, and one shiny dot per ticket', () => {
   const dots = (path) => path.match(/M/g)?.length ?? 0;
   for (const [id, capacity, taken] of [['1', 1, 0], ['2', 12, 12], ['3', 120, 38], ['4', 250, 39], ['5', 400, 1]]) {
-    const { free, mask } = seatPlan({ id, capacity }, taken);
+    const tickets = Array.from({ length: taken }, (_, i) => ({ seat: i + 1 }));
+    const { free, mask } = seatPlan({ id, capacity }, tickets);
     assert.equal(dots(decodeURIComponent(mask)), taken);
     assert.equal(dots(free), capacity - taken);
   }
   // Large halls: 400 dots with the same share of taken ones.
-  const { free, mask } = seatPlan({ id: '6', capacity: 5000 }, 2500);
+  const { free, mask } = seatPlan({ id: '6', capacity: 5000 }, Array.from({ length: 2500 }, (_, i) => ({ seat: i + 1 })));
   assert.deepEqual([dots(free), dots(decodeURIComponent(mask))], [200, 200]);
 });

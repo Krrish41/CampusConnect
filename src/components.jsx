@@ -1,12 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { formatDay } from './rules.js';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { DEMO_LOGINS } from './sample-data.js';
 import { logOut, resetData, useStore } from './store.js';
-import { SeatPlan } from './Ticket.jsx';
-import { stockOf } from './ticket-art.js';
 
-export function Dialog({ title, onClose, children }) {
+// A click beside it closes a dialog, but not one with a form, because the text in it would be lost.
+export function Dialog({ title, className, hasForm, onClose, children }) {
   const ref = useRef(null);
   // A layout effect, because the focus only moves back if close() runs while the dialog is still in the page.
   useLayoutEffect(() => {
@@ -15,8 +13,13 @@ export function Dialog({ title, onClose, children }) {
     return () => dialog.close();
   }, []);
 
+  const beside = (e) => {
+    const box = ref.current.getBoundingClientRect();
+    const isInside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+    if (e.target === ref.current && !isInside && !hasForm) onClose();
+  };
   return (
-    <dialog ref={ref} onCancel={onClose} aria-labelledby="dialog-title">
+    <dialog ref={ref} className={className} onCancel={onClose} onPointerDown={beside} aria-labelledby="dialog-title">
       <h2 id="dialog-title">{title}</h2>
       {children}
     </dialog>
@@ -47,16 +50,59 @@ export function ConfirmDialog({ title, text, action, keep, onConfirm, onClose })
   );
 }
 
-export function DemoBar() {
+const PAGES = {
+  student: [['/', 'Events'], ['/tickets', 'My tickets']],
+  admin: [['/', 'Events'], ['/manage', 'Manage events']],
+};
+
+export function Header() {
+  const { role } = useStore();
+  const navigate = useNavigate();
+  const leave = async () => {
+    await navigate('/'); // first away from the pages that need the login
+    logOut();
+  };
+  return (
+    <header className="site-header">
+      <Link to="/" viewTransition className="wordmark">
+        CampusConnect
+      </Link>
+      <nav aria-label="Pages">
+        {(PAGES[role] ?? [['/', 'Events']]).map(([to, label]) => (
+          <NavLink key={to} to={to} end={to === '/'} viewTransition>
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      {role ? (
+        <p>
+          <span>{DEMO_LOGINS[role].name}</span>
+          <button type="button" className="link" onClick={leave}>
+            Log out
+          </button>
+        </p>
+      ) : (
+        <p>
+          <NavLink to="/login" viewTransition>
+            Log in
+          </NavLink>
+        </p>
+      )}
+    </header>
+  );
+}
+
+export function Footer() {
   const [asking, setAsking] = useState(false);
   return (
-    <div className="demo-bar">
+    <footer className="site-footer">
       <p>
-        Prototype with made-up students and events. Your changes stay in this browser.{' '}
+        A prototype with made-up students and events. What you change stays in this browser.{' '}
         <button type="button" className="link" onClick={() => setAsking(true)}>
           Reset sample data
         </button>
       </p>
+      <a href="https://github.com/Krrish41/CampusConnect">Source code</a>
       {asking && (
         <ConfirmDialog
           title="Reset the sample data?"
@@ -67,76 +113,6 @@ export function DemoBar() {
           onClose={() => setAsking(false)}
         />
       )}
-    </div>
-  );
-}
-
-const PAGES = {
-  student: [['/', 'Events'], ['/tickets', 'My tickets']],
-  admin: [['/', 'Events'], ['/manage', 'Manage events']],
-};
-
-export function Header() {
-  const { role } = useStore();
-  return (
-    <header className="site-header">
-      <Link to="/" className="wordmark">
-        CampusConnect
-      </Link>
-      <nav aria-label="Pages">
-        {(PAGES[role] ?? [['/', 'Events']]).map(([to, label]) => (
-          <NavLink key={to} to={to}>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      {role ? (
-        <p>
-          <span>{DEMO_LOGINS[role].name}</span>
-          <button type="button" className="link" onClick={logOut}>
-            Log out
-          </button>
-        </p>
-      ) : (
-        <p>
-          <NavLink to="/login">Log in</NavLink>
-        </p>
-      )}
-    </header>
-  );
-}
-
-export function Footer() {
-  return (
-    <footer className="site-footer">
-      <span>CampusConnect</span>
-      <a href="https://github.com/Krrish41/CampusConnect">Source code</a>
     </footer>
-  );
-}
-
-const month = new Intl.DateTimeFormat('en-IN', { month: 'short' });
-
-// One line of the programme: day, title and place, seating plan, and what one can do.
-export function EventRow({ event, taken, children, notes }) {
-  const day = new Date(`${event.date}T00:00`);
-  return (
-    <li id={`event-${event.id}`} className={`stock-${stockOf(event)}`}>
-      <p className="row-day" aria-hidden="true">
-        <span>{day.getDate()}</span> {month.format(day)}
-      </p>
-      <div className="row-text">
-        <h2>{event.title}</h2>
-        <p>
-          {formatDay(event.date)}, {event.time}, <span className="place">{event.venue}</span>
-        </p>
-        <p>
-          {taken} of {event.capacity} seats taken
-        </p>
-        {notes}
-      </div>
-      <SeatPlan event={event} taken={taken} />
-      <div className="row-actions">{children}</div>
-    </li>
   );
 }

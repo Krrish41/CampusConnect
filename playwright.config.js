@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const url = 'http://127.0.0.1:5335/CampusConnect/';
+const port = process.env.TEST_PORT ?? 5335;
+const url = `http://127.0.0.1:${port}/`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -15,7 +16,7 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true } },
   ],
   webServer: {
-    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 5335 --strictPort',
+    command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${port} --strictPort`,
     url,
     reuseExistingServer: false,
   },

@@ -24,7 +24,7 @@ export function useShine(ref, onLight) {
       if (!isPhone || shines.length <= MOST_ON_PHONES) {
         for (const shine of shines) shine.style.translate = `${(light.x * 22).toFixed(1)}% ${(light.y * 10).toFixed(1)}%`;
       }
-      onLight?.(light);
+      onLight?.(light, scope);
       const isResting = Math.abs(target.x - light.x) + Math.abs(target.y - light.y) < 0.004;
       frame = isResting ? 0 : requestAnimationFrame(draw);
     };

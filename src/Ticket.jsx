@@ -1,26 +1,45 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 import { fitTitle, useTitleFont } from './fit-title.js';
+import { qrPath } from './qr.js';
 import { PLAN_BOX, seatPlan, stockOf } from './ticket-art.js';
-import { useShine, wantsStillness } from './useShine.js';
 
-export function SeatPlan({ event, taken }) {
-  const { free, mask } = seatPlan(event, taken);
+export function SeatPlan({ event, tickets, own }) {
+  const plan = seatPlan(event, tickets, own);
   return (
     <div className="seat-plan" aria-hidden="true">
       <svg viewBox={PLAN_BOX}>
-        <path d={free} />
+        <path d={plan.free} />
       </svg>
-      <div className="foil" style={{ maskImage: mask }}>
+      <div className="foil" style={{ maskImage: plan.mask }}>
         <div className="shine" />
       </div>
+      {own && (
+        <svg viewBox={PLAN_BOX} className="own-seat">
+          <path d={plan.own} />
+        </svg>
+      )}
     </div>
+  );
+}
+
+export function QrCode({ code, label }) {
+  const { width, path } = qrPath(code);
+  return (
+    <svg className="qr" viewBox={`0 0 ${width} ${width}`} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
+      <rect width={width} height={width} fill="#fff" />
+      <path d={path} />
+    </svg>
   );
 }
 
 const month = new Intl.DateTimeFormat('en-IN', { month: 'short' });
 const weekday = new Intl.DateTimeFormat('en-IN', { weekday: 'short' });
+export const dayParts = (date) => {
+  const day = new Date(`${date}T00:00`);
+  return { day: day.getDate(), month: month.format(day), weekday: weekday.format(day) };
+};
 
-function Title({ as: Tag = 'p', children }) {
+export function WideTitle({ as: Tag = 'p', children }) {
   useTitleFont();
   return (
     <Tag className="wide-title">
@@ -33,12 +52,13 @@ function Title({ as: Tag = 'p', children }) {
   );
 }
 
-export function Ticket({ event, taken, titleAs, name, isTorn, stubRef, stubProps }) {
-  const day = new Date(`${event.date}T00:00`);
+// `ticket` is the ticket of a guest. Without it this is the ticket of the event, as on the wall of the first page.
+export function Ticket({ event, tickets, titleAs, name, ticket, isTorn }) {
+  const date = dayParts(event.date);
   return (
     <div className={`ticket stock-${stockOf(event)}${isTorn ? ' torn' : ''}`}>
       <div className="ticket-body">
-        <Title as={titleAs}>{event.title}</Title>
+        <WideTitle as={titleAs}>{event.title}</WideTitle>
         <div className="ticket-foot">
           <p>
             {name && (
@@ -49,82 +69,68 @@ export function Ticket({ event, taken, titleAs, name, isTorn, stubRef, stubProps
             )}
             {event.venue}
             <br />
-            {weekday.format(day)}, {event.time}
+            {date.weekday}, {event.time}
+            {ticket && (
+              <>
+                <br />
+                <strong>Seat {ticket.seat}</strong>
+              </>
+            )}
           </p>
-          <SeatPlan event={event} taken={taken} />
+          <SeatPlan event={event} tickets={tickets} own={ticket?.seat} />
         </div>
       </div>
-      <div className="ticket-stub" ref={stubRef} {...stubProps}>
-        <span className="stub-day">{day.getDate()}</span>
-        <span className="stub-month">{month.format(day)}</span>
-        <div className="foil">
-          <div className="shine" />
-        </div>
+      <div className="ticket-stub">
+        <span className="stub-day">{date.day}</span>
+        <span className="stub-month">{date.month}</span>
+        {ticket ? (
+          <QrCode code={ticket.code} />
+        ) : (
+          <div className="foil">
+            <div className="shine" />
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-const TEAR_AT = 90; // pixels
-
-// A ticket whose stub comes off when it is pulled far enough. `onTear` checks the ticket in.
-export function TearTicket({ onTear, ...props }) {
-  const scope = useRef(null);
-  const stub = useRef(null);
-  const start = useRef(null);
-  useShine(scope);
-
-  const pull = (x, y) => {
-    const far = Math.min(1, Math.hypot(x, y) / TEAR_AT);
-    stub.current.style.transform = x || y ? `translate(${x * 0.45}px, ${y * 0.45}px) rotate(${far * 11}deg)` : '';
-    return far;
-  };
-  const tear = async () => {
-    const from = getComputedStyle(stub.current).transform;
-    if (!wantsStillness()) {
-      await stub.current.animate(
-        [{ transform: from }, { transform: 'translate(46px, -14px) rotate(16deg)', offset: 0.45 }, { transform: 'translate(1.4em, 0.7em) rotate(6deg)' }],
-        { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
-      ).finished;
-    }
-    if (stub.current) stub.current.style.transform = '';
-    onTear();
-  };
-
-  const stubProps = onTear && {
-    onPointerDown: (e) => {
-      start.current = [e.clientX, e.clientY];
-      e.currentTarget.setPointerCapture(e.pointerId);
-      e.currentTarget.classList.add('held');
-    },
-    onPointerMove: (e) => {
-      if (!start.current) return;
-      if (pull(e.clientX - start.current[0], e.clientY - start.current[1]) < 1) return;
-      start.current = null;
-      tear();
-    },
-    onPointerUp: (e) => {
-      e.currentTarget.classList.remove('held');
-      if (start.current) pull(0, 0);
-      start.current = null;
-    },
-    onPointerCancel: (e) => {
-      e.currentTarget.classList.remove('held');
-      if (start.current) pull(0, 0);
-      start.current = null;
-    },
-  };
-
+function TicketBack({ event, ticket }) {
   return (
-    <>
-      <div ref={scope} className={onTear ? 'can-tear' : undefined}>
-        <Ticket {...props} stubRef={stub} stubProps={stubProps} />
+    <div className={`ticket ticket-back stock-${stockOf(event)}`}>
+      <QrCode code={ticket.code} label={`QR code with the ticket code ${ticket.code}`} />
+      <div>
+        <p className="back-code">{ticket.code}</p>
+        <p>
+          Seat {ticket.seat}
+          <br />
+          {event.venue}
+        </p>
+        <p className="back-note">One person, one seat. The reader at the door keeps the stub.</p>
       </div>
-      {onTear && (
-        <button type="button" className="button" onClick={tear} aria-label={`Tear off the stub for ${props.event.title}`}>
-          Tear off the stub
+    </div>
+  );
+}
+
+// A ticket in the hand: it leans with the pointer, and a click turns it over to the large code.
+export function HeldTicket({ isActive = true, ...props }) {
+  const [isTurned, setTurned] = useState(false);
+  const label = isTurned ? 'Turn the ticket back' : 'Turn over to the large code';
+  return (
+    <div className={`held-ticket${isTurned ? ' turned' : ''}`}>
+      <div className="held-sides" onClick={() => isActive && setTurned(!isTurned)}>
+        <div className="held-front" inert={isTurned}>
+          <Ticket {...props} isTorn={props.ticket.present} />
+        </div>
+        <div className="held-back" inert={!isTurned}>
+          <TicketBack event={props.event} ticket={props.ticket} />
+        </div>
+      </div>
+      {isActive && (
+        <button type="button" className="link" onClick={() => setTurned(!isTurned)}>
+          {label}
         </button>
       )}
-    </>
+    </div>
   );
 }

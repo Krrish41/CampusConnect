@@ -41,7 +41,7 @@ export default function TicketWall({ data, events, onPick }) {
               const event = all[(i + column * 2) % run.length];
               return (
                 <div className="wall-ticket" key={i} onClick={() => onPick(event)}>
-                  <Ticket event={event} taken={ticketsOf(data, event.id).length} />
+                  <Ticket event={event} tickets={ticketsOf(data, event.id)} />
                 </div>
               );
             })}
