@@ -1,5 +1,6 @@
 // The hall of an event in WebGL 2: one chair per seat on rising rows, one figure per guest, a stage with a screen.
 // Lengths are in metres, more or less. The stage is at 0, the rows go back along +z.
+import { shareIn } from '../motion.js';
 import { seatPositions, STAGE } from '../ticket-art.js';
 import { box, buffer, chair, figure, room, sheet } from './shapes.js';
 import { ease, look, multiply, perspective, project } from './camera.js';
@@ -318,16 +319,16 @@ export function createHall(canvas, { event, colour, screen, picture, still, onHo
   function draw(time) {
     frame = 0;
     if (isGone || gl.isContextLost()) return;
-    const step = Math.min(60, time - last);
+    const step = Math.max(0, Math.min(60, time - last));
     last = time;
     const size = [canvas.clientWidth, canvas.clientHeight];
     const sharp = Math.min(devicePixelRatio, size[0] < 700 ? 2 : 1.75);
     const pixels = size.map((n) => Math.max(1, Math.round(n * sharp)));
     if (canvas.width !== pixels[0] || canvas.height !== pixels[1]) [canvas.width, canvas.height] = pixels;
 
-    lean.x += (lean.toX - lean.x) * 0.06;
-    lean.y += (lean.toY - lean.y) * 0.06;
-    drag.turn += (drag.wanted - drag.turn) * (still ? 1 : 0.14);
+    lean.x += (lean.toX - lean.x) * shareIn(step, 0.06);
+    lean.y += (lean.toY - lean.y) * shareIn(step, 0.06);
+    drag.turn += (drag.wanted - drag.turn) * (still ? 1 : shareIn(step, 0.14));
     if (isMoving) settle(step);
 
     const to = goal(time);

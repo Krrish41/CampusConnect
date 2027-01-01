@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useViewTransitionState } from 'react-router-dom';
+import { shareIn } from './motion.js';
 import { pictureOf } from './pictures.js';
 import { dayParts, WideTitle } from './Ticket.jsx';
 import { stockOf } from './ticket-art.js';
@@ -33,6 +34,7 @@ export function useTurning(ref, key) {
     const sides = new Map();
     const pointer = { x: null };
     let frame = 0;
+    let last = 0;
     const watcher = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
@@ -47,24 +49,27 @@ export function useTurning(ref, key) {
     );
     scope.querySelectorAll('.thing').forEach((thing) => watcher.observe(thing));
 
-    const draw = () => {
-      frame = 0;
+    const draw = (time) => {
+      const share = shareIn(time - last, 0.14);
+      last = time;
       let isResting = true;
       const places = [...sides.keys()].map((thing) => [thing, thing.getBoundingClientRect()]);
       for (const [thing, box] of places) {
         const middle = [box.left + box.width / 2, box.top + box.height / 2];
         const wanted = pointer.x === null ? (innerHeight / 2 - middle[1]) / innerHeight : (pointer.x - middle[0]) / (innerWidth * 0.45);
         const goal = Math.max(-1, Math.min(1, wanted));
-        const side = sides.get(thing) + (goal - sides.get(thing)) * 0.14;
+        const side = sides.get(thing) + (goal - sides.get(thing)) * share;
         sides.set(thing, side);
         turnTo(thing, side);
         thing.parentElement.style.setProperty('--side', side.toFixed(3));
         if (Math.abs(goal - side) > 0.01) isResting = false;
       }
-      if (!isResting) start();
+      frame = isResting ? 0 : requestAnimationFrame(draw);
     };
     const start = () => {
-      if (!frame && !isStill) frame = requestAnimationFrame(draw);
+      if (frame || isStill) return;
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
     };
     const point = (e) => {
       pointer.x = e.pointerType === 'touch' ? null : e.clientX;

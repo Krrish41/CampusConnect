@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { shareIn } from './motion.js';
 
 const MOST_ON_PHONES = 12; // pieces of foil. With more, slow phones stutter, and only the CSS shimmer is left
 
@@ -14,12 +15,15 @@ export function useShine(ref, onLight) {
     const light = { x: 0, y: 0 };
     const target = { x: 0, y: 0 };
     let frame = 0;
+    let last = 0;
     let isInView = false;
     const isPhone = matchMedia('(max-width: 700px)').matches;
 
-    const draw = () => {
-      light.x += (target.x - light.x) * 0.12;
-      light.y += (target.y - light.y) * 0.12;
+    const draw = (time) => {
+      const share = shareIn(time - last, 0.12);
+      last = time;
+      light.x += (target.x - light.x) * share;
+      light.y += (target.y - light.y) * share;
       const shines = scope.querySelectorAll('.shine');
       if (!isPhone || shines.length <= MOST_ON_PHONES) {
         for (const shine of shines) shine.style.translate = `${(light.x * 22).toFixed(1)}% ${(light.y * 10).toFixed(1)}%`;
@@ -29,7 +33,9 @@ export function useShine(ref, onLight) {
       frame = isResting ? 0 : requestAnimationFrame(draw);
     };
     const start = () => {
-      if (isInView && !frame) frame = requestAnimationFrame(draw);
+      if (!isInView || frame) return;
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
     };
     const watcher = new IntersectionObserver(([entry]) => {
       isInView = entry.isIntersecting;

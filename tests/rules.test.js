@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import jsQR from 'jsqr';
+import { shareIn } from '../src/motion.js';
 import { qrPath } from '../src/qr.js';
 import {
   cancelTicket, checkIn, dateOf, deleteEvent, findEvent, hasCertificate, register, saveEvent, setOpen, setPresent,
@@ -148,4 +149,15 @@ test('the picture on a ticket has one dot per seat, and one shiny dot per ticket
   // Large halls: 400 dots with the same share of taken ones.
   const { free, mask } = seatPlan({ id: '6', capacity: 5000 }, Array.from({ length: 2500 }, (_, i) => ({ seat: i + 1 })));
   assert.deepEqual([dots(free), dots(decodeURIComponent(mask))], [200, 200]);
+});
+
+test('a movement takes the same time with 60 and with 360 pictures a second', () => {
+  const after = (pictures, rate) => {
+    let place = 0;
+    for (let i = 0; i < pictures; i++) place += (1 - place) * shareIn(1000 / rate, 0.12);
+    return place;
+  };
+  assert.ok(Math.abs(after(1, 60) - 0.12) < 1e-9);
+  assert.ok(Math.abs(after(12, 60) - after(72, 360)) < 1e-9);
+  assert.equal(shareIn(-3, 0.12), 0);
 });
