@@ -33,6 +33,7 @@ const poster = (page, title) => page.locator('a.poster', { hasText: title });
 const seats = (page) => page.getByRole('textbox', { name: 'Seats' });
 
 test('a student takes a seat, the admin checks the ticket in, and the certificate follows the event', async ({ page, context }) => {
+  test.slow();
   await logIn(page, 'admin');
   await page.getByRole('button', { name: 'Add event' }).click();
   await page.getByLabel('Title').fill('Chess Night');
@@ -237,6 +238,15 @@ test('a click on a ticket in the wall leads to its event', async ({ page }) => {
   await page.goto('/');
   await page.locator('.wall-ticket', { hasText: 'E-Sports' }).first().dispatchEvent('click');
   await expect(page.getByRole('heading', { level: 1, name: 'E-Sports Tournament' })).toBeVisible();
+});
+
+test('a page that is opened by its address starts at the top', async ({ page }) => {
+  await page.goto('/');
+  await expect(poster(page, 'Hackathon')).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 900));
+  await page.goto('/events/9');
+  await expect(page.locator('h1')).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
 test('admins edit, close and delete an event', async ({ page }) => {

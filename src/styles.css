@@ -2078,6 +2078,11 @@ dialog[open] {
 }
 
 @media (max-width: 1499px) {
+  /* The text ends where the hall begins. */
+  .hall-text > * {
+    max-width: calc(34vw - 32px);
+  }
+
   .posters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -2155,6 +2160,10 @@ dialog[open] {
   .hall-text {
     width: 100%;
     padding: 24px var(--gutter) 40px;
+  }
+
+  .hall-text > * {
+    max-width: 460px;
   }
 
   .wall-front {

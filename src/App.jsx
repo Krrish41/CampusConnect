@@ -19,7 +19,8 @@ function Site() {
         <Outlet />
       </main>
       <Footer />
-      <ScrollRestoration />
+      {/* The first page of a visit has no key of its own. Without this, it would start at the place of another page. */}
+      <ScrollRestoration getKey={({ key, pathname }) => (key === 'default' ? pathname : key)} />
     </>
   );
 }

@@ -124,6 +124,8 @@ function drawScreen({ lines, footer, colour }) {
 export function createHall(canvas, { event, colour, screen, picture, still, onHover, onPick }) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
+  gl.clearColor(...rgb('#0b221d'), 1); // not black until the first picture
+  gl.clear(gl.COLOR_BUFFER_BIT);
   const solid = compile(gl, SOLID_VERTEX, SOLID_PIXEL);
   const flat = compile(gl, SHEET_VERTEX, SHEET_PIXEL);
   if (!solid || !flat) return null;
