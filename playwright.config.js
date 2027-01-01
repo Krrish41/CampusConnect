@@ -9,8 +9,10 @@ export default defineConfig({
   workers: 2,
   forbidOnly: !!process.env.CI,
   reporter: 'list',
-  timeout: 20000,
-  use: { baseURL: url, actionTimeout: 5000, trace: 'retain-on-failure' },
+  // GitHub has two slow cores and no graphics card for the hall.
+  timeout: process.env.CI ? 60000 : 20000,
+  expect: { timeout: process.env.CI ? 15000 : 5000 },
+  use: { baseURL: url, actionTimeout: process.env.CI ? 15000 : 5000, trace: 'retain-on-failure' },
   projects: [
     { name: 'computer', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', use: { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true } },

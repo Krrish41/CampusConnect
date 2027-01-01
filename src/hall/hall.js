@@ -197,7 +197,7 @@ export function createHall(canvas, { event, colour, screen, picture, still, onHo
   let shift = { x: 0, y: 0 };
   let matrix = null;
 
-  // The whole hall with its screen in the picture, as near as possible.
+  // The whole hall with its screen in the picture, as near as possible. On a narrow screen it stands below the header.
   const OPEN = 0.62;
   const RISEN = 0.56;
   const centre = [0, wide * 0.2, reach * 0.3];
@@ -214,9 +214,12 @@ export function createHall(canvas, { event, colour, screen, picture, still, onHo
     }),
   ];
   let fitted = {};
-  function fit(aspect) {
-    if (fitted.aspect === aspect && fitted.x === shift.x) return fitted;
-    const lens = perspective(OPEN, aspect, 0.1, 500);
+  function fit() {
+    const [width, height] = [canvas.clientWidth, Math.max(1, canvas.clientHeight)];
+    if (fitted.width === width && fitted.height === height && fitted.x === shift.x) return fitted;
+    const header = width < 1000 ? ((document.querySelector('.site-header')?.offsetHeight ?? 0) / height) * 2 : 0;
+    const room = header ? 1.9 - header : 1.72;
+    const lens = perspective(OPEN, width / height, 0.1, 500);
     const measure = (away) => {
       const m = multiply(lens, look(above(0, RISEN, away), centre));
       const spots = outline.map((point) => project(m, point, [2, 2]));
@@ -227,11 +230,11 @@ export function createHall(canvas, { event, colour, screen, picture, still, onHo
     for (let i = 0; i < 18; i++) {
       const away = (near + far) / 2;
       const { left, low, high } = measure(away);
-      if (left < 0.96 - Math.abs(shift.x) && low - high < 1.72) far = away;
+      if (left < 0.96 - Math.abs(shift.x) && low - high < room) far = away;
       else near = away;
     }
     const { low, high } = measure(far);
-    fitted = { aspect, x: shift.x, away: far, y: (low + high) / 2 - 1.03 };
+    fitted = { width, height, x: shift.x, away: far, y: header ? high - header - 0.05 : (low + high) / 2 - 1.03 };
     return fitted;
   }
 
@@ -249,7 +252,7 @@ export function createHall(canvas, { event, colour, screen, picture, still, onHo
       const back = reach * 1.9 + 4;
       return { eye: [lean.x * 0.8, back * 0.55, back], target: [lean.x * 0.3, 0.6, reach * 0.25], open: aspect < 1 ? 0.8 : 0.62 };
     }
-    const { away } = fit(aspect);
+    const { away } = fit();
     const turn = drag.turn + lean.x * 0.13 + (still ? 0 : Math.sin(time / 5200) * 0.045);
     return { eye: above(turn, RISEN - lean.y * 0.06, away), target: centre, open: OPEN };
   }
@@ -313,7 +316,7 @@ export function createHall(canvas, { event, colour, screen, picture, still, onHo
     const moved = inOverview + part('entrance');
     const beside = size[0] >= 1000 ? 0.28 : 0; // from a seat, too, the text has its place on the left
     lens[8] = -shift.x * moved - beside * part('seat');
-    lens[9] = -shift.y * moved - fit(size[0] / size[1]).y * inOverview;
+    lens[9] = -shift.y * moved - fit().y * inOverview;
     matrix = multiply(lens, look(now.eye, now.target));
 
     gl.viewport(0, 0, ...pixels);
